@@ -121,10 +121,26 @@ def format_currency(value_k, currency_fmt: str = "us") -> str:
 
 def format_chart_label(value_k, currency_fmt: str = "us") -> str:
     """Locale-aware version of format_large_number — used for Plotly chart labels."""
-    s = format_large_number(value_k)
-    if currency_fmt == "eu":
-        s = s.replace(",", "§").replace(".", ",").replace("§", ".")
-    return s
+    return format_large_number(value_k, currency_fmt)
+
+
+def plotly_separators(currency_fmt: str = "us") -> str:
+    """Plotly separator order is decimal separator, then thousands separator."""
+    return ",." if currency_fmt == "eu" else ".,"
+
+ 
+def format_table_for_display(df: pd.DataFrame, currency_fmt: str = "us") -> pd.DataFrame:
+    """Format numeric budget columns for display while leaving export data untouched."""
+    out = df.copy()
+    for col in out.columns:
+        name = col.lower()
+        if any(token in name for token in ("budget", "plan", "total_5y", "amount", "_eur")):
+            values = pd.to_numeric(out[col], errors="coerce")
+            if values.notna().any():
+                out[col] = values.map(
+                    lambda value: format_currency(value, currency_fmt) if pd.notna(value) else ""
+                )
+    return out
 
 
 def format_record_count(n: int, currency_fmt: str = "us") -> str:
@@ -317,9 +333,9 @@ if page == "Dashboard":
         cfmt = st.session_state.get("currency_fmt", "us")
         metric_card("FY 2025/26", format_currency(fy, cfmt), "planned budget")
     with c4:
-        metric_card("Plants", str(df_inv["plant"].nunique()), "global sites")
+        metric_card("Plants", format_record_count(df_inv["plant"].nunique(), cfmt), "global sites")
     with c5:
-        metric_card("Regions", str(df_inv["region"].nunique()), "geographic")
+        metric_card("Regions", format_record_count(df_inv["region"].nunique(), cfmt), "geographic")
 
     st.divider()
 
@@ -339,6 +355,7 @@ if page == "Dashboard":
             )
             fig.update_layout(
                 showlegend=False, plot_bgcolor="white",
+                separators=plotly_separators(cfmt),
                 height=CHART_HEIGHT, font_family="sans-serif",
             )
             fig.update_traces(textposition="outside")
@@ -355,7 +372,7 @@ if page == "Dashboard":
             color_discrete_sequence=px.colors.qualitative.Set2,
             hole=0.4,
         )
-        fig.update_layout(height=CHART_HEIGHT)
+        fig.update_layout(height=CHART_HEIGHT, separators=plotly_separators(st.session_state.get("currency_fmt", "us")))
         # FIX: unique key
         st.plotly_chart(fig, use_container_width=True, key="dashboard_category")
 
@@ -404,7 +421,8 @@ if page == "Dashboard":
                 text=tdf["Budget (k€)"].apply(lambda v: format_chart_label(v, cfmt)),
             )
             fig.update_traces(textposition="top center")
-            fig.update_layout(plot_bgcolor="white", height=CHART_HEIGHT)
+            fig.update_layout(plot_bgcolor="white", height=CHART_HEIGHT,
+                              separators=plotly_separators(cfmt))
             fig.update_xaxes(title=None)
             # FIX: unique key
             st.plotly_chart(fig, use_container_width=True, key="dashboard_trend")
@@ -494,7 +512,7 @@ elif page == "Data Explorer":
     if sel_cat   != "All": filtered = filtered[filtered["investment_category"] == sel_cat]
     if sel_plant != "All": filtered = filtered[filtered["plant"]   == sel_plant]
 
-    st.caption(f"{len(filtered):,} records")
+    st.caption(f"{format_record_count(len(filtered), st.session_state.get('currency_fmt', 'us'))} records")
 
     display_cols = [c for c in [
         "investment_id", "company", "region", "plant",
@@ -505,7 +523,8 @@ elif page == "Data Explorer":
         "total_5y_k_eur",
     ] if c in filtered.columns]
 
-    st.dataframe(filtered[display_cols].reset_index(drop=True), use_container_width=True, height=500)
+    cfmt = st.session_state.get("currency_fmt", "us")
+    st.dataframe(format_table_for_display(filtered[display_cols].reset_index(drop=True), cfmt), use_container_width=True, height=500)
 
     csv = filtered[display_cols].to_csv(index=False).encode("utf-8")
     st.download_button("Download as CSV", csv, "investment_demo_data.csv", "text/csv")
@@ -583,6 +602,7 @@ elif page == "Chatbot":
         st.session_state.messages = []
  
     chatbot = st.session_state.chatbot
+    chatbot.currency_fmt = st.session_state.get("currency_fmt", "us")
  
     # Warn if the Gemini key is missing
     if not chatbot.gemini_available:
@@ -644,10 +664,11 @@ elif page == "Chatbot":
             )
         else:
             fig = px.pie(names=chart["labels"], values=raw_vals)
-        fig.update_layout(plot_bgcolor="white", height=320)
+        fig.update_layout(plot_bgcolor="white", height=320,
+                          separators=plotly_separators(st.session_state.get("currency_fmt", "us")))
         if ct in ("bar", "line") and is_budget:
             fig.update_yaxes(tickprefix=y_tickpfx, ticksuffix=y_ticksfx,
-                             tickformat=".1f")
+                             tickformat=",.1f")
         st.plotly_chart(fig, use_container_width=True, key=key)
  
     # ── Chat history ──────────────────────────────────────
@@ -661,7 +682,7 @@ elif page == "Chatbot":
                 if df_msg is not None and not df_msg.empty:
                     st.dataframe(df_msg, use_container_width=True, hide_index=True)
                     rows = msg.get("rows", len(df_msg))
-                    st.caption(f"{rows:,} records")
+                    st.caption(f"{format_record_count(rows, st.session_state.get('currency_fmt', 'us'))} records")
  
                 # Chart
                 if msg.get("chart") and not msg.get("clarification"):
@@ -722,7 +743,7 @@ elif page == "Chatbot":
             df_res = result.get("df")
             if df_res is not None and not df_res.empty:
                 st.dataframe(df_res, use_container_width=True, hide_index=True)
-                st.caption(f"{result['rows']:,} records")
+                st.caption(f"{format_record_count(result['rows'], st.session_state.get('currency_fmt', 'us'))} records")
  
             if result.get("chart_data") and not result.get("clarification"):
                 render_chart(
@@ -862,11 +883,11 @@ elif page == "Pipeline":
                 db = summary.get("database", {}).get("db_row_counts", {})
                 c1, c2, c3, c4 = st.columns(4)
                 with c1:
-                    st.metric("Rows ingested", f"{ing.get('rows', 0):,}")
+                    st.metric("Rows ingested", format_record_count(ing.get("rows", 0), st.session_state.get("currency_fmt", "us")))
                 with c2:
-                    st.metric("Valid rows", f"{val.get('valid_rows', 0):,}")
+                    st.metric("Valid rows", format_record_count(val.get("valid_rows", 0), st.session_state.get("currency_fmt", "us")))
                 with c3:
-                    st.metric("Quarantined", f"{val.get('quarantine_rows', 0):,}")
+                    st.metric("Quarantined", format_record_count(val.get("quarantine_rows", 0), st.session_state.get("currency_fmt", "us")))
                 with c4:
                     st.metric("Validation pass rate", f"{val.get('overall_pass_rate', 0):.1f}%")
 
