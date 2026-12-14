@@ -54,7 +54,8 @@ class ValidationResult:
         self.column    = column
         self.passed    = 0
         self.failed    = 0
-        self.failed_ids: list = []
+        # Store row positions because investment_id can repeat across plants.
+        self.failed_positions: list[int] = []
 
     @property
     def total(self):
@@ -86,7 +87,7 @@ def _check_not_null(df, col, result):
     null_mask = df[col].isna() | (df[col].astype(str).str.strip() == "")
     result.passed = int((~null_mask).sum())
     result.failed = int(null_mask.sum())
-    result.failed_ids = df.loc[null_mask, "investment_id"].tolist()
+    result.failed_positions = null_mask.to_numpy().nonzero()[0].tolist()
 
 
 def _check_value_set(df, col, valid_set, result):
@@ -95,7 +96,7 @@ def _check_value_set(df, col, valid_set, result):
     bad_mask = ~df[col].isin(valid_set)
     result.passed = int((~bad_mask).sum())
     result.failed = int(bad_mask.sum())
-    result.failed_ids = df.loc[bad_mask, "investment_id"].tolist()
+    result.failed_positions = bad_mask.to_numpy().nonzero()[0].tolist()
 
 
 def _check_non_negative(df, col, result):
@@ -105,14 +106,14 @@ def _check_non_negative(df, col, result):
     bad_mask = numeric < 0
     result.passed = int((~bad_mask).sum())
     result.failed = int(bad_mask.sum())
-    result.failed_ids = df.loc[bad_mask, "investment_id"].tolist()
+    result.failed_positions = bad_mask.to_numpy().nonzero()[0].tolist()
 
 
 def _check_no_duplicates(df, col, result):
     dupes = df.duplicated(col, keep=False)
     result.passed = int((~dupes).sum())
     result.failed = int(dupes.sum())
-    result.failed_ids = df.loc[dupes, "investment_id"].tolist()
+    result.failed_positions = dupes.to_numpy().nonzero()[0].tolist()
 
 
 def validate(
@@ -166,29 +167,38 @@ def validate(
     _check_not_null(df, "investment_description", r); results.append(r)
 
     # ── Collect hard failures ───────────────────────────────
-    hard_failed_ids: set = set()
+    hard_failed_positions: set[int] = set()
+
     for res in results:
-        if res.severity == "HARD" and res.failed_ids:
-            hard_failed_ids.update(res.failed_ids)
+        if res.severity == "HARD":
+            hard_failed_positions.update(res.failed_positions)
 
     # ── Split valid / quarantine ────────────────────────────
-    if hard_failed_ids:
-        quarantine_mask = df["investment_id"].isin(hard_failed_ids)
-        df_quarantine = df[quarantine_mask].copy()
-        df_valid      = df[~quarantine_mask].copy()
+    # Use row positions, not investment_id, because IDs repeat across plants.
+    quarantine_mask = [i in hard_failed_positions for i in range(len(df))]
 
-        def _reason(row):
-            reasons = []
-            for res in results:
-                if res.severity == "HARD" and row["investment_id"] in res.failed_ids:
-                    reasons.append(f"{res.rule_id}: {res.rule_name}")
-            return "; ".join(reasons)
+    if hard_failed_positions:
+        df_quarantine = df.iloc[quarantine_mask].copy()
+        df_valid = df.iloc[[not failed for failed in quarantine_mask]].copy()
 
-        df_quarantine["failure_reason"] = df_quarantine.apply(_reason, axis=1)
+        reasons_by_position = {}
+        for position in hard_failed_positions:
+            reasons = [
+                f"{res.rule_id}: {res.rule_name}"
+                for res in results
+                if res.severity == "HARD" and position in res.failed_positions
+            ]
+            reasons_by_position[position] = "; ".join(reasons)
+
+        df_quarantine["failure_reason"] = [
+            reasons_by_position[position]
+            for position, failed in enumerate(quarantine_mask)
+            if failed
+        ]
         df_quarantine["quarantined_at"] = datetime.now().isoformat()
     else:
-        df_quarantine = pd.DataFrame()
-        df_valid      = df.copy()
+        df_quarantine = df.iloc[0:0].copy()
+        df_valid = df.copy()
 
     # ── Save outputs ─────────────────────────────────────────
     Path(quarantine_path).parent.mkdir(parents=True, exist_ok=True)
