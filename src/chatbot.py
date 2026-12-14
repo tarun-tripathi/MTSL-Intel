@@ -1434,12 +1434,28 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
             l2  = _fmt_date(r2[cat_col]) if cat_col == "period_date" else str(r2[cat_col])
             p2  = (v2 / total * 100) if total > 0 else 0
             v2s = f"{int(v2):,}" if is_count else fmt(v2)
-            lines.append({
-                "english":  f"**{l2}** is second at **{v2s}** ({p2:.1f}%).",
-                "hindi":    f"**{l2}** दूसरे स्थान पर — **{v2s}** ({p2:.1f}%)।",
-                "hinglish": f"**{l2}** second hai — **{v2s}** ({p2:.1f}%).",
-                "german":   f"**{l2}** ist Zweiter mit **{v2s}** ({p2:.1f}%).",
-            }.get(lang, f"**{l2}** is second at **{v2s}**."))
+            if intent.get("intent_type") == "average":
+                second_text = {
+                    "english":  f"**{l2}** has the second-highest average at **{v2s}**.",
+                    "hindi":    f"**{l2}** का औसत दूसरा सबसे अधिक है: **{v2s}**।",
+                    "hinglish": f"**{l2}** ka average second-highest hai: **{v2s}**.",
+                    "german":   f"**{l2}** hat den zweithöchsten Durchschnitt mit **{v2s}**.",
+                }.get(lang, f"**{l2}** has the second-highest average at **{v2s}**.")
+            else:
+                share_context = (
+                    "of the combined five-year total"
+                    if intent.get("intent_type") == "by_fiscal_year" else
+                    "of the returned results"
+                    if intent.get("intent_type") in {"top_n", "by_plant", "by_customer_budget", "threshold", "description_search"} else
+                    "of the total"
+                )
+                second_text = {
+                    "english":  f"**{l2}** is second at **{v2s}** ({p2:.1f}% {share_context}).",
+                    "hindi":    f"**{l2}** दूसरे स्थान पर — **{v2s}** ({p2:.1f}%)।",
+                    "hinglish": f"**{l2}** second hai — **{v2s}** ({p2:.1f}%).",
+                    "german":   f"**{l2}** liegt an zweiter Stelle mit **{v2s}** ({p2:.1f}%).",
+                }.get(lang, f"**{l2}** is second at **{v2s}** ({p2:.1f}%).")
+            lines.append(second_text)
 
         if cnt_col and cnt_col in df.columns and not is_count:
             top_cnt = int(top_row[cnt_col]) if cnt_col in top_row.index else 0
