@@ -1387,6 +1387,14 @@ def generate_insight(
             top_source_count = int(funding_totals.iloc[0])
             own_total = int(funding_totals.get("Own", 0))
             own_share = own_total / total * 100
+            top_category_own = df[
+                (df["investment_category"].astype(str) == top_category)
+                & (df["source_of_funding"].astype(str).str.casefold() == "own")
+            ]
+            top_category_own_count = int(top_category_own["investment_count"].sum())
+            top_category_own_pct = (
+                float(top_category_own.iloc[0]["category_pct"]) if not top_category_own.empty else 0.0
+            )
             top_category_share = top_category_count / total * 100
             top_source_share = top_source_count / total * 100
 
@@ -1424,8 +1432,9 @@ def generate_insight(
                 return (
                     f"सभी उपलब्ध **{n(total)}** निवेश रिकॉर्ड का विश्लेषण: **{top_source}** सबसे आम funding source है "
                     f"— **{n(top_source_count)}** ({p(top_source_share)}%)। **{top_category}** सबसे बड़ी category है "
-                    f"— **{n(top_category_count)}** ({p(top_category_share)}%)। Own funding **{n(own_total)}** रिकॉर्ड "
-                    f"({p(own_share)}%) में है। Borrowings का सबसे बड़ा हिस्सा **{borrowing_category}** में है "
+                    f"— **{n(top_category_count)}** ({p(top_category_share)}%)। कुल रिकॉर्ड में Own funding का share "
+                    f"{p(own_share)}% है; **{top_category}** के भीतर यह **{n(top_category_own_count)}** "
+                    f"({p(top_category_own_pct)}%) है। Borrowings का सबसे बड़ा हिस्सा **{borrowing_category}** में है "
                     f"({n(borrowing_count)} / {n(borrowing_total)}; {p(borrowing_pct)}%)। Leasing का सबसे बड़ा हिस्सा "
                     f"**{leasing_category}** में है ({n(leasing_count)} / {n(leasing_total)}; {p(leasing_pct)}%)। "
                     f"Funding source **Unknown** है **{n(unknown_total)}** रिकॉर्ड ({p(unknown_share)}%) में। "
@@ -1462,8 +1471,9 @@ def generate_insight(
             return (
                 f"Across all **{n(total)}** available investment records, **{top_source}** is the most common funding source: "
                 f"**{n(top_source_count)}** ({p(top_source_share)}%). **{top_category}** is the largest investment category: "
-                f"**{n(top_category_count)}** ({p(top_category_share)}%). Own funding appears in **{n(own_total)}** records "
-                f"({p(own_share)}%). Borrowings are most concentrated in **{borrowing_category}** "
+                f"**{n(top_category_count)}** ({p(top_category_share)}%). Own funding accounts for **{p(own_share)}%** of all records; "
+                f"within **{top_category}**, it accounts for **{n(top_category_own_count)}** records ({p(top_category_own_pct)}%). "
+                f"Borrowings are most concentrated in **{borrowing_category}** "
                 f"(**{n(borrowing_count)} of {n(borrowing_total)}** borrowing-funded records; {p(borrowing_pct)}%). "
                 f"Leasing is most concentrated in **{leasing_category}** (**{n(leasing_count)} of {n(leasing_total)}** leasing records; "
                 f"{p(leasing_pct)}%). Funding is marked **Unknown** for **{n(unknown_total)}** records ({p(unknown_share)}%). "
