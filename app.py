@@ -288,10 +288,11 @@ with st.sidebar:
     st.divider()
     st.markdown("**Display**")
     _fmt_choice = st.radio(
-        "Currency format",
+        "Number format",
         ["US  (1,000.00)", "EU  (1.000,00)"],
         horizontal=True,
         label_visibility="collapsed",
+        help="Controls decimal and thousands separators in currency, counts, percentages, tables and charts.",
     )
     st.session_state.currency_fmt = "eu" if "EU" in _fmt_choice else "us"
 
