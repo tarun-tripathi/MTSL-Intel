@@ -1379,32 +1379,36 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
                     "german":   f"**{top_lbl}** führt mit **{int(top_val):,}** Investitionen ({top_pct:.1f}%).",
                 }.get(lang, f"**{top_lbl}** leads with **{int(top_val):,}**."))
             else:
-                lines.append({
-                    "english":  (
-                        f"**{top_lbl}** leads with **{fmt(top_val)}** "
-                        f"({top_pct:.1f}% of the combined five-year total of {fmt(total)})."
-                        if intent.get("intent_type") == "by_fiscal_year" else
-                        f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of {fyl} total of {fmt(total)})."
-                    ),
-                    "hindi":    (
-                        f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** "
-                        f"(पाँचों वर्षों के संयुक्त कुल {fmt(total)} का {top_pct:.1f}%)।"
-                        if intent.get("intent_type") == "by_fiscal_year" else
-                        f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** ({fyl} कुल {fmt(total)} का {top_pct:.1f}%)।"
-                    ),
-                    "hinglish": (
-                        f"**{top_lbl}** top pe — **{fmt(top_val)}** "
-                        f"(combined five-year total {fmt(total)} ka {top_pct:.1f}%)."
-                        if intent.get("intent_type") == "by_fiscal_year" else
-                        f"**{top_lbl}** top pe — **{fmt(top_val)}** ({fyl} total {fmt(total)} ka {top_pct:.1f}%)."
-                    ),
-                    "german":   (
-                        f"**{top_lbl}** führt mit **{fmt(top_val)}** "
-                        f"({top_pct:.1f}% der kombinierten Fünfjahressumme von {fmt(total)})."
-                        if intent.get("intent_type") == "by_fiscal_year" else
-                        f"**{top_lbl}** führt mit **{fmt(top_val)}** ({top_pct:.1f}% des {fyl}-Gesamts von {fmt(total)})."
-                    ),
-                }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val)}**."))
+                intent_type = intent.get("intent_type")
+                if intent_type == "average":
+                    summary_text = {
+                        "english":  f"**{top_lbl}** has the highest average at **{fmt(top_val)}**.",
+                        "hindi":    f"**{top_lbl}** का औसत सबसे अधिक है: **{fmt(top_val)}**।",
+                        "hinglish": f"**{top_lbl}** ka average sabse high hai: **{fmt(top_val)}**.",
+                        "german":   f"**{top_lbl}** hat den höchsten Durchschnitt mit **{fmt(top_val)}**.",
+                    }.get(lang, f"**{top_lbl}** has the highest average: **{fmt(top_val)}**.")
+                elif intent_type in {"top_n", "by_plant", "by_customer_budget", "threshold", "description_search"}:
+                    summary_text = {
+                        "english":  f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of the returned results).",
+                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** (दिखाए गए परिणामों का {top_pct:.1f}%)।",
+                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val)}** (returned results ka {top_pct:.1f}%).",
+                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val)}** ({top_pct:.1f}% der angezeigten Ergebnisse).",
+                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val)}**.")
+                elif intent_type == "by_fiscal_year":
+                    summary_text = {
+                        "english":  f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of the combined five-year total of {fmt(total)}).",
+                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** (पाँचों वर्षों के संयुक्त कुल {fmt(total)} का {top_pct:.1f}%)।",
+                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val)}** (combined five-year total {fmt(total)} ka {top_pct:.1f}%).",
+                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val)}** ({top_pct:.1f}% der kombinierten Fünfjahressumme von {fmt(total)}).",
+                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val)}**.")
+                else:
+                    summary_text = {
+                        "english":  f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of {fyl} total of {fmt(total)}).",
+                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** ({fyl} कुल {fmt(total)} का {top_pct:.1f}%)।",
+                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val)}** ({fyl} total {fmt(total)} ka {top_pct:.1f}%).",
+                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val)}** ({top_pct:.1f}% des {fyl}-Gesamts von {fmt(total)}).",
+                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val)}**.")
+                lines.append(summary_text)
 
         if rows >= 2:
             r2  = df.iloc[1]
@@ -1501,7 +1505,7 @@ def build_chart(df: pd.DataFrame, intent: dict):
 
         if intent.get("requested_chart"):
             chart_type = intent["requested_chart"]
-        elif itype == "cashflow" or "date" in cat_col.lower():
+        elif itype in ("cashflow", "by_fiscal_year") or "date" in cat_col.lower():
             chart_type = "line"
         elif itype == "compare":
             chart_type = "bar"
