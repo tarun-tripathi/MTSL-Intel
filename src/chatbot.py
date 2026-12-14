@@ -131,7 +131,7 @@ BUDGET_COLS = {
 STRUCTURAL_INTENTS = {
     "count_total", "count_by", "list_detail", "greeting",
     "by_company_count", "by_region_count", "average",
-    "cashflow", "tangible_split", "by_category",
+    "cashflow", "tangible_split", "by_category", "by_fiscal_year",
     "count_plants", "count_regions", "description_search",
 }
 
@@ -785,6 +785,8 @@ def parse_intent(q_norm: str, q_raw: str) -> dict:
     # Description search takes priority — user explicitly mentioned a keyword
     if intent["description_term"]:
         intent["intent_type"] = "description_search"
+    elif re.search(r'\b(?:by fiscal year|fiscal year wise|fiscal-year-wise|by financial year)\b', q_norm):
+        intent["intent_type"] = "by_fiscal_year"
     elif re.search(r'\b(capex)\b', q_norm):
         intent["intent_type"] = "capex"
     elif intent["zero_budget"]:
@@ -972,6 +974,23 @@ def build_sql(intent: dict, q_norm: str, q_raw: str):
     # Structural: count by region
     if itype == "by_region_count":
         return "SELECT region, COUNT(*) AS investment_count FROM investments GROUP BY region ORDER BY investment_count DESC", {}
+
+    # Fiscal-year breakdown: return one total for each of the five available years.
+    if itype == "by_fiscal_year":
+        year_columns = [
+            ("FY 2025/26", "budget_fy_2526"),
+            ("FY 2026/27", "budget_fy_2627"),
+            ("FY 2027/28", "plan_fy_2728"),
+            ("FY 2028/29", "plan_fy_2829"),
+            ("FY 2029/30", "plan_fy_2930"),
+        ]
+        parts = [
+            f"SELECT '{label}' AS fiscal_year, "
+            f"SUM(COALESCE({column}, 0)) AS total_budget_k_eur "
+            "FROM investment_budget"
+            for label, column in year_columns
+        ]
+        return "\nUNION ALL\n".join(parts), {}
 
     # Average
     if itype == "average":
