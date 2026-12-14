@@ -1378,10 +1378,10 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
 
         if not num_col or not cat_col:
             return {
-                "english":  f"_{rows} records returned._",
-                "hindi":    f"_{rows} रिकॉर्ड मिले।_",
-                "hinglish": f"_{rows} records mile._",
-                "german":   f"_{rows} Einträge._",
+                "english":  f"_{format_count(rows, self.currency_fmt)} records returned._",
+                "hindi":    f"_{format_count(rows, self.currency_fmt)} रिकॉर्ड मिले।_",
+                "hinglish": f"_{format_count(rows, self.currency_fmt)} records mile._",
+                "german":   f"_{format_count(rows, self.currency_fmt)} Einträge._",
             }.get(lang, f"_{rows} records returned._")
 
         numeric  = pd.to_numeric(df[num_col], errors="coerce").fillna(0)
@@ -1403,41 +1403,41 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
         if total > 0:
             if is_count:
                 lines.append({
-                    "english":  f"**{top_lbl}** leads with **{int(top_val):,}** investments ({top_pct:.1f}% of {int(total):,} total).",
-                    "hindi":    f"**{top_lbl}** सबसे आगे — **{int(top_val):,}** निवेश ({top_pct:.1f}%)।",
-                    "hinglish": f"**{top_lbl}** top pe hai — **{int(top_val):,}** investments ({top_pct:.1f}%).",
-                    "german":   f"**{top_lbl}** führt mit **{int(top_val):,}** Investitionen ({top_pct:.1f}%).",
+                    "english":  f"**{top_lbl}** leads with **{format_count(top_val, self.currency_fmt)}** investments ({top_pct:.1f}% of {format_count(total, self.currency_fmt)} total).",
+                    "hindi":    f"**{top_lbl}** सबसे आगे — **{format_count(top_val, self.currency_fmt)}** निवेश ({top_pct:.1f}%)।",
+                    "hinglish": f"**{top_lbl}** top pe hai — **{format_count(top_val, self.currency_fmt)}** investments ({top_pct:.1f}%).",
+                    "german":   f"**{top_lbl}** führt mit **{format_count(top_val, self.currency_fmt)}** Investitionen ({top_pct:.1f}%).",
                 }.get(lang, f"**{top_lbl}** leads with **{int(top_val):,}**."))
             else:
                 intent_type = intent.get("intent_type")
                 if intent_type == "average":
                     summary_text = {
                         "english":  f"**{top_lbl}** has the highest average at **{fmt(top_val, self.currency_fmt)}**.",
-                        "hindi":    f"**{top_lbl}** का औसत सबसे अधिक है: **{fmt(top_val)}**।",
-                        "hinglish": f"**{top_lbl}** ka average sabse high hai: **{fmt(top_val)}**.",
-                        "german":   f"**{top_lbl}** hat den höchsten Durchschnitt mit **{fmt(top_val)}**.",
-                    }.get(lang, f"**{top_lbl}** has the highest average: **{fmt(top_val)}**.")
+                        "hindi":    f"**{top_lbl}** का औसत सबसे अधिक है: **{fmt(top_val, self.currency_fmt)}**।",
+                        "hinglish": f"**{top_lbl}** ka average sabse high hai: **{fmt(top_val, self.currency_fmt)}**.",
+                        "german":   f"**{top_lbl}** hat den höchsten Durchschnitt mit **{fmt(top_val, self.currency_fmt)}**.",
+                    }.get(lang, f"**{top_lbl}** has the highest average: **{fmt(top_val, self.currency_fmt)}**.")
                 elif intent_type in {"top_n", "by_plant", "by_customer_budget", "threshold", "description_search"}:
                     summary_text = {
-                        "english":  f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of the returned results).",
-                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** (दिखाए गए परिणामों का {top_pct:.1f}%)।",
-                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val)}** (returned results ka {top_pct:.1f}%).",
-                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val)}** ({top_pct:.1f}% der angezeigten Ergebnisse).",
-                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val)}**.")
+                        "english":  f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}** ({top_pct:.1f}% of the returned results).",
+                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val, self.currency_fmt)}** (दिखाए गए परिणामों का {top_pct:.1f}%)।",
+                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val, self.currency_fmt)}** (returned results ka {top_pct:.1f}%).",
+                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val, self.currency_fmt)}** ({top_pct:.1f}% der angezeigten Ergebnisse).",
+                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}**.")
                 elif intent_type == "by_fiscal_year":
                     summary_text = {
-                        "english":  f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of the combined five-year total of {fmt(total, self.currency_fmt)}).",
-                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** (पाँचों वर्षों के संयुक्त कुल {fmt(total)} का {top_pct:.1f}%)।",
-                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val)}** (combined five-year total {fmt(total)} ka {top_pct:.1f}%).",
-                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val)}** ({top_pct:.1f}% der kombinierten Fünfjahressumme von {fmt(total)}).",
-                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val)}**.")
+                        "english":  f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}** ({top_pct:.1f}% of the combined five-year total of {fmt(total, self.currency_fmt)}).",
+                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val, self.currency_fmt)}** (पाँचों वर्षों के संयुक्त कुल {fmt(total, self.currency_fmt)} का {top_pct:.1f}%)।",
+                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val, self.currency_fmt)}** (combined five-year total {fmt(total, self.currency_fmt)} ka {top_pct:.1f}%).",
+                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val, self.currency_fmt)}** ({top_pct:.1f}% der kombinierten Fünfjahressumme von {fmt(total, self.currency_fmt)}).",
+                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}**.")
                 else:
                     summary_text = {
-                        "english":  f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of {fyl} total of {fmt(total)}).",
-                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** ({fyl} कुल {fmt(total)} का {top_pct:.1f}%)।",
-                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val)}** ({fyl} total {fmt(total)} ka {top_pct:.1f}%).",
-                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val)}** ({top_pct:.1f}% des {fyl}-Gesamts von {fmt(total)}).",
-                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val)}**.")
+                        "english":  f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}** ({top_pct:.1f}% of {fyl} total of {fmt(total, self.currency_fmt)}).",
+                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val, self.currency_fmt)}** ({fyl} कुल {fmt(total, self.currency_fmt)} का {top_pct:.1f}%)।",
+                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val, self.currency_fmt)}** ({fyl} total {fmt(total, self.currency_fmt)} ka {top_pct:.1f}%).",
+                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val, self.currency_fmt)}** ({top_pct:.1f}% des {fyl}-Gesamts von {fmt(total, self.currency_fmt)}).",
+                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}**.")
                 lines.append(summary_text)
 
         if rows >= 2:
@@ -1445,7 +1445,7 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
             v2  = float(r2[num_col]) if num_col in r2.index else 0
             l2  = _fmt_date(r2[cat_col]) if cat_col == "period_date" else str(r2[cat_col])
             p2  = (v2 / total * 100) if total > 0 else 0
-            v2s = f"{int(v2):,}" if is_count else fmt(v2, self.currency_fmt)
+            v2s = f"{format_count(v2, self.currency_fmt)}" if is_count else fmt(v2, self.currency_fmt)
             if intent.get("intent_type") == "average":
                 second_text = {
                     "english":  f"**{l2}** has the second-highest average at **{v2s}**.",
@@ -1503,10 +1503,10 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
                 ratio  = v1 / v2
                 bigger = l1 if v1 > v2 else l2
                 lines  = [{
-                    "english":  f"**{l1}** ({fmt(v1, self.currency_fmt)}) vs **{l2}** ({fmt(v2)}) — **{bigger}** is **{ratio:.1f}×** larger, difference of {fmt(diff, self.currency_fmt)}.",
-                    "hindi":    f"**{l1}** ({fmt(v1)}) बनाम **{l2}** ({fmt(v2)}) — **{bigger}** **{ratio:.1f}×** बड़ा, अंतर {fmt(diff)}।",
-                    "hinglish": f"**{l1}** ({fmt(v1)}) vs **{l2}** ({fmt(v2)}) — **{bigger}** **{ratio:.1f}×** bada, difference {fmt(diff)}.",
-                    "german":   f"**{l1}** ({fmt(v1)}) vs. **{l2}** ({fmt(v2)}) — **{bigger}** ist **{ratio:.1f}×** größer, Differenz {fmt(diff)}.",
+                    "english":  f"**{l1}** ({fmt(v1, self.currency_fmt)}) vs **{l2}** ({fmt(v2, self.currency_fmt)}) — **{bigger}** is **{ratio:.1f}×** larger, difference of {fmt(diff, self.currency_fmt)}.",
+                    "hindi":    f"**{l1}** ({fmt(v1, self.currency_fmt)}) बनाम **{l2}** ({fmt(v2, self.currency_fmt)}) — **{bigger}** **{ratio:.1f}×** बड़ा, अंतर {fmt(diff, self.currency_fmt)}।",
+                    "hinglish": f"**{l1}** ({fmt(v1, self.currency_fmt)}) vs **{l2}** ({fmt(v2, self.currency_fmt)}) — **{bigger}** **{ratio:.1f}×** bada, difference {fmt(diff, self.currency_fmt)}.",
+                    "german":   f"**{l1}** ({fmt(v1, self.currency_fmt)}) vs. **{l2}** ({fmt(v2, self.currency_fmt)}) — **{bigger}** ist **{ratio:.1f}×** größer, Differenz {fmt(diff, self.currency_fmt)}.",
                 }.get(lang, f"**{l1}** vs **{l2}**")]
 
         return "\n\n".join(lines) if lines else {
