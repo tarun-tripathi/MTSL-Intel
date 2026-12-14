@@ -36,15 +36,30 @@ from database   import get_engine, load_data, get_db_stats
 # ── Logging ─────────────────────────────────────────────────
 # Create the log directory before FileHandler is constructed.
 Path("data/logs").mkdir(parents=True, exist_ok=True)
+LOG_FORMAT = "%(asctime)s  %(levelname)-8s  %(name)s — %(message)s"
+DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s  %(levelname)-8s  %(name)s — %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
-    handlers=[
-        logging.StreamHandler(),
-        logging.FileHandler("data/logs/pipeline.log"),
-    ],
+    format=LOG_FORMAT,
+    datefmt=DATE_FORMAT,
+    handlers=[logging.StreamHandler()],
 )
+
+# app.py may already have configured the root logger, in which case
+# basicConfig() is a no-op. Attach the pipeline file handler explicitly.
+root_logger = logging.getLogger()
+root_logger.setLevel(logging.INFO)
+pipeline_log_path = Path("data/logs/pipeline.log").resolve()
+has_pipeline_file_handler = any(
+    isinstance(handler, logging.FileHandler)
+    and Path(handler.baseFilename) == pipeline_log_path
+    for handler in root_logger.handlers
+)
+if not has_pipeline_file_handler:
+    file_handler = logging.FileHandler(pipeline_log_path, encoding="utf-8")
+    file_handler.setFormatter(logging.Formatter(LOG_FORMAT, datefmt=DATE_FORMAT))
+    root_logger.addHandler(file_handler)
+
 log = logging.getLogger("pipeline")
 
 
