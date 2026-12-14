@@ -252,30 +252,30 @@ def clean(df: pd.DataFrame, log_path: str = "data/logs/cleaning_log.csv") -> tup
             clog.record("R7_boolean_norm", col, df.at[idx, "investment_id"],
                         original.at[idx], df.at[idx, col])
 
-    # ── R8: remove ONLY true duplicates ───────────────────
-    # investment_id is NOT a unique identifier — it is a per-plant sequential counter.
-    # The same ID at different plants = completely different physical investments.
-    # True duplicates = same investment_id + plant + description (data entry errors).
-    # Analysis showed only 2 such pairs (4 rows) in the full dataset.
-    log.info("R8 — removing true duplicates (same id+plant+description)")
-    dedup_cols = [c for c in ["investment_id","plant","investment_description"]
-                  if c in df.columns]
-    if len(dedup_cols) == 3:
-        before = len(df)
-        dupes = df[df.duplicated(dedup_cols, keep=False)]
-        if len(dupes):
-            for idx in dupes.index:
-                clog.record("R8_true_duplicate", "investment_id",
-                            df.at[idx, "investment_id"], "true_duplicate", "dropped",
-                            f"same id+plant+description — keeping last")
-            df = df.drop_duplicates(subset=dedup_cols, keep="last").copy()
-            dropped = before - len(df)
-            log.info("  R8: removed %d true duplicate rows. Rows remaining: %d",
-                     dropped, len(df))
-        else:
-            log.info("  R8: no true duplicates found")
+    # ── R8: remove exact duplicate records only ────────────
+    # investment_id is not unique, and matching ID + plant + description is
+    # insufficient: separate line items can share those fields but have
+    # different categories, budgets, customers or other business attributes.
+    # Drop a row only when every cleaned source column is identical.
+    log.info("R8 — removing exact duplicate records")
+    before = len(df)
+    dupes = df[df.duplicated(keep=False)]
+    if len(dupes):
+        for idx in dupes.index:
+            clog.record(
+                "R8_exact_duplicate",
+                "investment_id",
+                df.at[idx, "investment_id"],
+                "exact_duplicate",
+                "dropped",
+                "all cleaned source columns are identical; keeping last",
+            )
+        df = df.drop_duplicates(keep="last").copy()
+        dropped = before - len(df)
+        log.info("  R8: removed %d exact duplicate rows. Rows remaining: %d",
+                 dropped, len(df))
     else:
-        log.warning("  R8: could not find all dedup columns, skipping")
+        log.info("  R8: no exact duplicate records found")
 
     log.info("Cleaning complete — %d rows, %d columns, %d changes logged",
              len(df), len(df.columns), clog.count)
