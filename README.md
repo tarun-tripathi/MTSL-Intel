@@ -28,7 +28,7 @@ The application is designed to process a confidential five-year investment-plann
 |---|---|
 | Ingestion | Excel workbook, configured header row, column standardisation |
 | Cleaning | 8 documented cleaning rules with an audit log |
-| Validation | 12 checks with HARD and SOFT severity |
+| Validation | 11 checks with HARD and SOFT severity |
 | Quarantine | Rows failing HARD checks are separated with failure reasons |
 | Database | PostgreSQL with linked investment, budget and monthly cashflow tables |
 
@@ -42,7 +42,7 @@ Excel file
    v
 1. Ingestion   -> reads the raw sheet, standardises column names
 2. Cleaning    -> 8 rules (nulls, placeholders, value fixes, normalisation, duplicates), every change logged
-3. Validation  -> 12 checks (HARD / SOFT); rows failing HARD checks go to quarantine
+3. Validation  -> 11 checks (HARD / SOFT); rows failing HARD checks go to quarantine
 4. Database    -> PostgreSQL tables: investments, investment_budget,
                   investment_monthly_cashflow, investment_quarantine
    |
