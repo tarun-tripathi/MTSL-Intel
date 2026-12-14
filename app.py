@@ -646,7 +646,11 @@ elif page == "Chatbot":
     # ── Process suggestion click ──────────────────────────
     if "pending" in st.session_state:
         question = st.session_state.pop("pending")
-        st.session_state.messages.append({"role": "user", "content": question})
+        st.session_state.messages.append({
+            "role": "user",
+            "content": question,
+            "currency_fmt": st.session_state.get("currency_fmt", "us"),
+        })
         with st.spinner("Working on it..."):
             result = chatbot.ask(question)
         answer = result["answer"] or result.get("error", "Error")
@@ -768,7 +772,11 @@ elif page == "Chatbot":
  
     # ── New input ─────────────────────────────────────────
     if question := st.chat_input("Ask about the investment data..."):
-        st.session_state.messages.append({"role": "user", "content": question})
+        st.session_state.messages.append({
+            "role": "user",
+            "content": question,
+            "currency_fmt": st.session_state.get("currency_fmt", "us"),
+        })
  
         with st.chat_message("user"):
             st.markdown(question)
