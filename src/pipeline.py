@@ -34,6 +34,8 @@ from validation import validate
 from database   import get_engine, load_data, get_db_stats
 
 # ── Logging ─────────────────────────────────────────────────
+# Create the log directory before FileHandler is constructed.
+Path("data/logs").mkdir(parents=True, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s  %(levelname)-8s  %(name)s — %(message)s",
