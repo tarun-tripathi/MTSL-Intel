@@ -20,15 +20,19 @@ A Streamlit app and chatbot for exploring Motherson's five-year capital investme
 - **Validation Report:** pass rate for every validation rule, plus the rows that were quarantined.
 - **Chatbot:** answers questions in English, Hindi, Hinglish and German. Results can be downloaded as CSV, Excel or PDF, and the generated SQL is always shown.
 
-## Data at a glance
+## Data and validation
 
-| Item | Value |
+The application is designed to process a confidential five-year investment-planning workbook. The source workbook is intentionally not included in this public repository.
+
+| Component | Implementation |
 |---|---|
-| Records loaded | 5,116 (5,170 processed, 54 quarantined) |
-| Plants / regions | 62 / 7 |
-| 5-year plan total | about €2.10B (after validation) |
-| Cleaning rules | 8 |
-| Validation rules | 11 (99% of records passed; 54 quarantined) |
+| Ingestion | Excel workbook, configured header row, column standardisation |
+| Cleaning | 8 documented cleaning rules with an audit log |
+| Validation | 12 checks with HARD and SOFT severity |
+| Quarantine | Rows failing HARD checks are separated with failure reasons |
+| Database | PostgreSQL with linked investment, budget and monthly cashflow tables |
+
+Validation pass rate is calculated across validation checks; it should not be interpreted as the percentage of unique records that passed every rule.
 
 ## How it works
 
@@ -38,7 +42,7 @@ Excel file
    v
 1. Ingestion   -> reads the raw sheet, standardises column names
 2. Cleaning    -> 8 rules (nulls, placeholders, value fixes, normalisation, duplicates), every change logged
-3. Validation  -> 11 rules (HARD / SOFT); failing rows go to quarantine
+3. Validation  -> 12 checks (HARD / SOFT); rows failing HARD checks go to quarantine
 4. Database    -> PostgreSQL tables: investments, investment_budget,
                   investment_monthly_cashflow, investment_quarantine
    |
