@@ -572,7 +572,7 @@ elif page == "Data Explorer":
     st.caption(f"{format_record_count(len(filtered), st.session_state.get('currency_fmt', 'us'))} records")
 
     display_cols = [c for c in [
-        "investment_id", "company", "region", "plant",
+        "row_id", "investment_id", "company", "region", "plant",
         "investment_category", "customer", "investment_description",
         "source_of_funding", "tangible_intangible",
         "budget_fy_2526", "budget_fy_2627",
@@ -581,10 +581,33 @@ elif page == "Data Explorer":
     ] if c in filtered.columns]
 
     cfmt = st.session_state.get("currency_fmt", "us")
-    st.dataframe(format_table_for_display(filtered[display_cols].reset_index(drop=True), cfmt), use_container_width=True, height=500)
+    export_df = filtered[display_cols].reset_index(drop=True)
+    display_df = format_table_for_display(export_df, cfmt)
+    display_df = display_df.rename(columns={
+        "row_id": "Database row ID",
+        "investment_id": "Source investment ID",
+        "budget_fy_2526": "FY 2025/26 budget (EUR)",
+        "budget_fy_2627": "FY 2026/27 budget (EUR)",
+        "plan_fy_2728": "FY 2027/28 plan (EUR)",
+        "plan_fy_2829": "FY 2028/29 plan (EUR)",
+        "plan_fy_2930": "FY 2029/30 plan (EUR)",
+        "total_5y_k_eur": "5-year total (EUR)",
+    })
+    st.dataframe(display_df, use_container_width=True, height=500)
 
-    csv = filtered[display_cols].to_csv(index=False).encode("utf-8")
-    st.download_button("Download as CSV", csv, "investment_demo_data.csv", "text/csv")
+    # Exports retain raw numeric values (in kEUR), independent of display locale.
+    dl1, dl2 = st.columns(2)
+    csv = export_df.to_csv(index=False).encode("utf-8")
+    xlsx = to_excel_bytes(export_df, sheet_title="Investments")
+    with dl1:
+        st.download_button("Download as CSV", csv, "investment_demo_data.csv", "text/csv")
+    with dl2:
+        st.download_button(
+            "Download as Excel",
+            xlsx,
+            "investment_demo_data.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
 
 
 # ── Validation Report ─────────────────────────────────────────
