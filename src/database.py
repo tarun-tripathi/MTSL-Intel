@@ -269,6 +269,35 @@ def _prepare_monthly_cashflow(df: pd.DataFrame, row_ids: pd.Series) -> pd.DataFr
     return melted[["row_id", "period_date", "fiscal_year", "amount_k_eur"]]
 
 
+def _prepare_quarantine(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Prepare one quarantine database row per rejected source row.
+
+    Keep each row's own source values in raw_data. Validation metadata is
+    stored in dedicated columns rather than duplicated inside every payload.
+    """
+    if df is None or df.empty:
+        return pd.DataFrame(columns=["investment_id", "raw_data", "failure_reason"])
+
+    import json
+
+    source_cols = [
+        col for col in df.columns
+        if col not in {"failure_reason", "quarantined_at"}
+    ]
+    records = df[source_cols].to_dict(orient="records")
+    raw_data = [
+        json.dumps(record, ensure_ascii=False, default=str)
+        for record in records
+    ]
+
+    return pd.DataFrame({
+        "investment_id": df["investment_id"].reset_index(drop=True),
+        "raw_data": raw_data,
+        "failure_reason": df["failure_reason"].fillna("").reset_index(drop=True),
+    })
+
+
 # ── Load ───────────────────────────────────────────────────────
 
 def load_data(
@@ -349,11 +378,8 @@ def load_data(
 
     # Step 5: Quarantine
     if len(df_quarantine):
-        dq = df_quarantine.copy()
-        dq["raw_data"] = dq.drop(
-            columns=["failure_reason", "quarantined_at"], errors="ignore"
-        ).to_json(orient="records")
-        dq[["investment_id", "raw_data", "failure_reason"]].to_sql(
+        dq = _prepare_quarantine(df_quarantine)
+        dq.to_sql(
             "investment_quarantine", engine, if_exists="append", index=False
         )
         counts["investment_quarantine"] = len(dq)
