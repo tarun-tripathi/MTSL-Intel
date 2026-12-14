@@ -17,6 +17,30 @@ from chatbot import (  # noqa: E402
 )
 
 
+class TopRegionCountTests(unittest.TestCase):
+    QUESTION = "Which regions have the highest number of investments? Show the top 5."
+
+    def test_top_regions_by_investment_count_does_not_ask_for_fiscal_year(self):
+        q_norm = normalise(self.QUESTION.lower())
+        intent = parse_intent(q_norm, self.QUESTION.lower())
+
+        self.assertEqual(intent["intent_type"], "by_region_count")
+        self.assertEqual(intent["top_n"], 5)
+        self.assertFalse(needs_year(intent))
+
+    def test_top_five_regions_sql_is_count_based_and_limited(self):
+        q_norm = normalise(self.QUESTION.lower())
+        intent = parse_intent(q_norm, self.QUESTION.lower())
+        sql, params = build_sql(intent, q_norm, self.QUESTION.lower())
+
+        self.assertIn("COUNT(*) AS investment_count", sql)
+        self.assertIn("GROUP BY region", sql)
+        self.assertIn("ORDER BY investment_count DESC", sql)
+        self.assertTrue(sql.rstrip().endswith("LIMIT 5"))
+        self.assertNotIn("investment_budget", sql)
+        self.assertEqual(params, {})
+
+
 class CategoryFundingRelationshipTests(unittest.TestCase):
     QUESTION = (
         "Explain the relationship between investment category and funding source, "
