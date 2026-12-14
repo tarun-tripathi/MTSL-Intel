@@ -29,7 +29,7 @@ This project uses demonstration/sample data, not Motherson's actual investment o
 | Component | Implementation |
 |---|---|
 | Ingestion | Excel workbook, configured header row, column standardisation |
-| Cleaning | 8 documented cleaning rules with an audit log; only exact duplicate rows are removed, so distinct line items sharing an investment ID are preserved |
+| Cleaning | 8 documented cleaning rules with a sampled audit log; high-volume rules record capped examples rather than every changed cell. Only exact duplicate rows are removed, so distinct line items sharing an investment ID are preserved |
 | Validation | 11 checks with HARD and SOFT severity |
 | Quarantine | Rows failing HARD checks are separated with failure reasons |
 | Database | PostgreSQL with linked investment, budget and monthly cashflow tables |
@@ -43,7 +43,7 @@ Excel file
    |
    v
 1. Ingestion   -> reads the raw sheet, standardises column names
-2. Cleaning    -> 8 rules (nulls, placeholders, value fixes, normalisation, duplicates), every change logged
+2. Cleaning    -> 8 rules (nulls, placeholders, value fixes, normalisation, duplicates); the audit log stores examples, not every changed cell
 3. Validation  -> 11 checks (HARD / SOFT); rows failing HARD checks go to quarantine
 4. Database    -> PostgreSQL tables: investments, investment_budget,
                   investment_monthly_cashflow, investment_quarantine
