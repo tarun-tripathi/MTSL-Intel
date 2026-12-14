@@ -133,6 +133,7 @@ STRUCTURAL_INTENTS = {
     "by_company_count", "by_region_count", "average",
     "cashflow", "tangible_split", "by_category", "by_fiscal_year",
     "count_plants", "count_regions", "description_search",
+    "category_funding_relationship",
 }
 
 
@@ -823,8 +824,15 @@ def parse_intent(q_norm: str, q_raw: str) -> dict:
         intent["threshold"] = val
 
     # ── Intent type ────────────────────────────────────────
-    # Description search takes priority — user explicitly mentioned a keyword
-    if intent["description_term"]:
+    # Cross-dimensional categorical analysis is structural, not fiscal-year-specific.
+    if (
+        re.search(r"\b(category|categor(?:y|ies)|investment categor)\b", q_norm)
+        and re.search(r"\b(funding|source of funding|funding source)\b", q_norm)
+        and re.search(r"\b(relationship|between|pattern|cross.?tab|breakdown|analyse|analyze)\b", q_norm)
+    ):
+        intent["intent_type"] = "category_funding_relationship"
+    # Description search takes priority for actual asset / description terms.
+    elif intent["description_term"]:
         intent["intent_type"] = "description_search"
     elif re.search(r'\b(?:by fiscal year|fiscal year wise|fiscal-year-wise|by financial year)\b', q_norm):
         intent["intent_type"] = "by_fiscal_year"
@@ -1181,6 +1189,29 @@ def build_sql(intent: dict, q_norm: str, q_raw: str):
             {join} {w} ORDER BY b.{fc} DESC {lim or 'LIMIT 10'}
         """, p
 
+    # Category × funding-source relationship: all loaded records, no fiscal-year filter.
+    if itype == "category_funding_relationship":
+        w, p = where()
+        return f"""
+            SELECT
+                i.investment_category,
+                i.source_of_funding,
+                COUNT(*) AS investment_count,
+                ROUND(100.0 * COUNT(*) /
+                    NULLIF(SUM(COUNT(*)) OVER (PARTITION BY i.investment_category), 0), 2
+                ) AS category_pct,
+                ROUND(100.0 * COUNT(*) /
+                    NULLIF(SUM(COUNT(*)) OVER (PARTITION BY i.source_of_funding), 0), 2
+                ) AS funding_pct,
+                ROUND(100.0 * COUNT(*) /
+                    NULLIF(SUM(COUNT(*)) OVER (), 0), 2
+                ) AS overall_pct
+            FROM investments i
+            {w}
+            GROUP BY i.investment_category, i.source_of_funding
+            ORDER BY i.investment_category, investment_count DESC
+        """, p
+
     # By category
     if itype == "by_category" or (cat and not co and not reg and not cust):
         w, p = where()
@@ -1336,10 +1367,94 @@ def build_sql(intent: dict, q_norm: str, q_raw: str):
 
 # ── GENERATE INSIGHT (fully multilingual) ──────────────────
 
-def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> str:
+def generate_insight(
+    df: pd.DataFrame, intent: dict, q_norm: str, lang: str,
+    currency_fmt: str = "us",
+) -> str:
     if df is None or df.empty:
         return ""
     try:
+        if intent.get("intent_type") == "category_funding_relationship":
+            total = int(pd.to_numeric(df["investment_count"], errors="coerce").fillna(0).sum())
+            category_totals = df.groupby("investment_category")["investment_count"].sum().sort_values(ascending=False)
+            funding_totals = df.groupby("source_of_funding")["investment_count"].sum().sort_values(ascending=False)
+            if total <= 0:
+                return "_No investment records were found for this analysis._"
+
+            top_category = str(category_totals.index[0])
+            top_category_count = int(category_totals.iloc[0])
+            top_source = str(funding_totals.index[0])
+            top_source_count = int(funding_totals.iloc[0])
+            own_total = int(funding_totals.get("Own", 0))
+            own_share = own_total / total * 100
+            top_category_share = top_category_count / total * 100
+            top_source_share = top_source_count / total * 100
+
+            def strongest(source):
+                subset = df[df["source_of_funding"].astype(str).str.casefold() == source.casefold()]
+                if subset.empty:
+                    return ("—", 0, 0, 0)
+                row = subset.sort_values("funding_pct", ascending=False).iloc[0]
+                return (
+                    str(row["investment_category"]),
+                    int(row["investment_count"]),
+                    int(subset["investment_count"].sum()),
+                    float(row["funding_pct"]),
+                )
+
+            borrowing_category, borrowing_count, borrowing_total, borrowing_pct = strongest("Borrowings")
+            leasing_category, leasing_count, leasing_total, leasing_pct = strongest("Leasing")
+            unknown_total = int(funding_totals.get("Unknown", 0))
+            unknown_share = unknown_total / total * 100
+            unknown_category, _, _, unknown_category_pct = strongest("Unknown")
+
+            n = lambda v: format_count(v, currency_fmt)
+            p = lambda v: format_decimal(v, currency_fmt)
+
+            if lang == "hindi":
+                return (
+                    f"सभी उपलब्ध **{n(total)}** निवेश रिकॉर्ड का विश्लेषण: **{top_source}** सबसे आम funding source है "
+                    f"— **{n(top_source_count)}** ({p(top_source_share)}%)। **{top_category}** सबसे बड़ी category है "
+                    f"— **{n(top_category_count)}** ({p(top_category_share)}%)। Own funding **{n(own_total)}** रिकॉर्ड "
+                    f"({p(own_share)}%) में है। Borrowings का सबसे बड़ा हिस्सा **{borrowing_category}** में है "
+                    f"({n(borrowing_count)} / {n(borrowing_total)}; {p(borrowing_pct)}%)। Leasing का सबसे बड़ा हिस्सा "
+                    f"**{leasing_category}** में है ({n(leasing_count)} / {n(leasing_total)}; {p(leasing_pct)}%)। "
+                    f"Funding source **Unknown** है **{n(unknown_total)}** रिकॉर्ड ({p(unknown_share)}%) में। "
+                    f"यह descriptive association है, causation का प्रमाण नहीं।"
+                )
+            if lang == "hinglish":
+                return (
+                    f"All available **{n(total)}** investment records ka analysis: **{top_source}** sabse common funding source hai "
+                    f"— **{n(top_source_count)}** ({p(top_source_share)}%). **{top_category}** largest category hai "
+                    f"— **{n(top_category_count)}** ({p(top_category_share)}%). Own funding **{n(own_total)}** records "
+                    f"({p(own_share)}%) mein hai. Borrowings ka strongest concentration **{borrowing_category}** mein hai "
+                    f"({n(borrowing_count)} / {n(borrowing_total)}; {p(borrowing_pct)}%). Leasing ka strongest concentration "
+                    f"**{leasing_category}** mein hai ({n(leasing_count)} / {n(leasing_total)}; {p(leasing_pct)}%). "
+                    f"Funding source **Unknown** hai **{n(unknown_total)}** records ({p(unknown_share)}%) mein. "
+                    "Yeh descriptive pattern hai, cause-effect proof nahi."
+                )
+            if lang == "german":
+                return (
+                    f"Analyse aller **{n(total)}** verfügbaren Investitionsdatensätze: **{top_source}** ist die häufigste Finanzierungsquelle "
+                    f"({n(top_source_count)}; {p(top_source_share)}%). **{top_category}** ist die größte Kategorie "
+                    f"({n(top_category_count)}; {p(top_category_share)}%). Eigenmittel erscheinen bei **{n(own_total)}** Datensätzen "
+                    f"({p(own_share)}%). Kredite konzentrieren sich am stärksten auf **{borrowing_category}** "
+                    f"({n(borrowing_count)} von {n(borrowing_total)}; {p(borrowing_pct)}%). Leasing konzentriert sich auf "
+                    f"**{leasing_category}** ({n(leasing_count)} von {n(leasing_total)}; {p(leasing_pct)}%). "
+                    f"Die Finanzierungsquelle ist bei **{n(unknown_total)}** Datensätzen ({p(unknown_share)}%) unbekannt. "
+                    "Dies sind beschreibende Zusammenhänge, keine Kausalität."
+                )
+            return (
+                f"Across all **{n(total)}** available investment records, **{top_source}** is the most common funding source: "
+                f"**{n(top_source_count)}** ({p(top_source_share)}%). **{top_category}** is the largest investment category: "
+                f"**{n(top_category_count)}** ({p(top_category_share)}%). Own funding appears in **{n(own_total)}** records "
+                f"({p(own_share)}%). Borrowings are most concentrated in **{borrowing_category}** "
+                f"(**{n(borrowing_count)} of {n(borrowing_total)}** borrowing-funded records; {p(borrowing_pct)}%). "
+                f"Leasing is most concentrated in **{leasing_category}** (**{n(leasing_count)} of {n(leasing_total)}** leasing records; "
+                f"{p(leasing_pct)}%). Funding is marked **Unknown** for **{n(unknown_total)}** records ({p(unknown_share)}%). "
+                "These are descriptive associations, not evidence of causation."
+            )
+
         rows  = len(df)
         cols  = list(df.columns)
         fc    = intent.get("fy_col") or "budget_fy_2526"
@@ -1373,13 +1488,13 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
             if "count" in col or "investment" in col:
                 n = int(float(val))
                 return {
-                    "english":  f"**{format_count(n, self.currency_fmt)}** investments found.",
-                    "hindi":    f"कुल **{format_count(n, self.currency_fmt)}** निवेश मिले।",
-                    "hinglish": f"Total **{format_count(n, self.currency_fmt)}** investments mile!",
-                    "german":   f"Insgesamt **{format_count(n, self.currency_fmt)}** Investitionen gefunden.",
-                }.get(lang, f"**{format_count(n, self.currency_fmt)}** investments found.")
+                    "english":  f"**{format_count(n, currency_fmt)}** investments found.",
+                    "hindi":    f"कुल **{format_count(n, currency_fmt)}** निवेश मिले।",
+                    "hinglish": f"Total **{format_count(n, currency_fmt)}** investments mile!",
+                    "german":   f"Insgesamt **{format_count(n, currency_fmt)}** Investitionen gefunden.",
+                }.get(lang, f"**{format_count(n, currency_fmt)}** investments found.")
             else:
-                fv = format_large_number(val, self.currency_fmt)
+                fv = format_large_number(val, currency_fmt)
                 return {
                     "english":  f"Total: **{fv}** ({fyl})",
                     "hindi":    f"कुल: **{fv}** ({fyl})",
@@ -1389,10 +1504,10 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
 
         if not num_col or not cat_col:
             return {
-                "english":  f"_{format_count(rows, self.currency_fmt)} records returned._",
-                "hindi":    f"_{format_count(rows, self.currency_fmt)} रिकॉर्ड मिले।_",
-                "hinglish": f"_{format_count(rows, self.currency_fmt)} records mile._",
-                "german":   f"_{format_count(rows, self.currency_fmt)} Einträge._",
+                "english":  f"_{format_count(rows, currency_fmt)} records returned._",
+                "hindi":    f"_{format_count(rows, currency_fmt)} रिकॉर्ड मिले।_",
+                "hinglish": f"_{format_count(rows, currency_fmt)} records mile._",
+                "german":   f"_{format_count(rows, currency_fmt)} Einträge._",
             }.get(lang, f"_{rows} records returned._")
 
         numeric  = pd.to_numeric(df[num_col], errors="coerce").fillna(0)
@@ -1414,41 +1529,41 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
         if total > 0:
             if is_count:
                 lines.append({
-                    "english":  f"**{top_lbl}** leads with **{format_count(top_val, self.currency_fmt)}** investments ({format_decimal(top_pct, self.currency_fmt)}% of {format_count(total, self.currency_fmt)} total).",
-                    "hindi":    f"**{top_lbl}** सबसे आगे — **{format_count(top_val, self.currency_fmt)}** निवेश ({format_decimal(top_pct, self.currency_fmt)}%)।",
-                    "hinglish": f"**{top_lbl}** top pe hai — **{format_count(top_val, self.currency_fmt)}** investments ({format_decimal(top_pct, self.currency_fmt)}%).",
-                    "german":   f"**{top_lbl}** führt mit **{format_count(top_val, self.currency_fmt)}** Investitionen ({format_decimal(top_pct, self.currency_fmt)}%).",
+                    "english":  f"**{top_lbl}** leads with **{format_count(top_val, currency_fmt)}** investments ({format_decimal(top_pct, currency_fmt)}% of {format_count(total, currency_fmt)} total).",
+                    "hindi":    f"**{top_lbl}** सबसे आगे — **{format_count(top_val, currency_fmt)}** निवेश ({format_decimal(top_pct, currency_fmt)}%)।",
+                    "hinglish": f"**{top_lbl}** top pe hai — **{format_count(top_val, currency_fmt)}** investments ({format_decimal(top_pct, currency_fmt)}%).",
+                    "german":   f"**{top_lbl}** führt mit **{format_count(top_val, currency_fmt)}** Investitionen ({format_decimal(top_pct, currency_fmt)}%).",
                 }.get(lang, f"**{top_lbl}** leads with **{int(top_val):,}**."))
             else:
                 intent_type = intent.get("intent_type")
                 if intent_type == "average":
                     summary_text = {
-                        "english":  f"**{top_lbl}** has the highest average at **{fmt(top_val, self.currency_fmt)}**.",
-                        "hindi":    f"**{top_lbl}** का औसत सबसे अधिक है: **{fmt(top_val, self.currency_fmt)}**।",
-                        "hinglish": f"**{top_lbl}** ka average sabse high hai: **{fmt(top_val, self.currency_fmt)}**.",
-                        "german":   f"**{top_lbl}** hat den höchsten Durchschnitt mit **{fmt(top_val, self.currency_fmt)}**.",
-                    }.get(lang, f"**{top_lbl}** has the highest average: **{fmt(top_val, self.currency_fmt)}**.")
+                        "english":  f"**{top_lbl}** has the highest average at **{fmt(top_val, currency_fmt)}**.",
+                        "hindi":    f"**{top_lbl}** का औसत सबसे अधिक है: **{fmt(top_val, currency_fmt)}**।",
+                        "hinglish": f"**{top_lbl}** ka average sabse high hai: **{fmt(top_val, currency_fmt)}**.",
+                        "german":   f"**{top_lbl}** hat den höchsten Durchschnitt mit **{fmt(top_val, currency_fmt)}**.",
+                    }.get(lang, f"**{top_lbl}** has the highest average: **{fmt(top_val, currency_fmt)}**.")
                 elif intent_type in {"top_n", "by_plant", "by_customer_budget", "threshold", "description_search"}:
                     summary_text = {
-                        "english":  f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}** ({format_decimal(top_pct, self.currency_fmt)}% of the returned results).",
-                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val, self.currency_fmt)}** (दिखाए गए परिणामों का {format_decimal(top_pct, self.currency_fmt)}%)।",
-                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val, self.currency_fmt)}** (returned results ka {format_decimal(top_pct, self.currency_fmt)}%).",
-                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val, self.currency_fmt)}** ({format_decimal(top_pct, self.currency_fmt)}% der angezeigten Ergebnisse).",
-                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}**.")
+                        "english":  f"**{top_lbl}** leads with **{fmt(top_val, currency_fmt)}** ({format_decimal(top_pct, currency_fmt)}% of the returned results).",
+                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val, currency_fmt)}** (दिखाए गए परिणामों का {format_decimal(top_pct, currency_fmt)}%)।",
+                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val, currency_fmt)}** (returned results ka {format_decimal(top_pct, currency_fmt)}%).",
+                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val, currency_fmt)}** ({format_decimal(top_pct, currency_fmt)}% der angezeigten Ergebnisse).",
+                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val, currency_fmt)}**.")
                 elif intent_type == "by_fiscal_year":
                     summary_text = {
-                        "english":  f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}** ({format_decimal(top_pct, self.currency_fmt)}% of the combined five-year total of {fmt(total, self.currency_fmt)}).",
-                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val, self.currency_fmt)}** (पाँचों वर्षों के संयुक्त कुल {fmt(total, self.currency_fmt)} का {format_decimal(top_pct, self.currency_fmt)}%)।",
-                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val, self.currency_fmt)}** (combined five-year total {fmt(total, self.currency_fmt)} ka {format_decimal(top_pct, self.currency_fmt)}%).",
-                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val, self.currency_fmt)}** ({format_decimal(top_pct, self.currency_fmt)}% der kombinierten Fünfjahressumme von {fmt(total, self.currency_fmt)}).",
-                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}**.")
+                        "english":  f"**{top_lbl}** leads with **{fmt(top_val, currency_fmt)}** ({format_decimal(top_pct, currency_fmt)}% of the combined five-year total of {fmt(total, currency_fmt)}).",
+                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val, currency_fmt)}** (पाँचों वर्षों के संयुक्त कुल {fmt(total, currency_fmt)} का {format_decimal(top_pct, currency_fmt)}%)।",
+                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val, currency_fmt)}** (combined five-year total {fmt(total, currency_fmt)} ka {format_decimal(top_pct, currency_fmt)}%).",
+                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val, currency_fmt)}** ({format_decimal(top_pct, currency_fmt)}% der kombinierten Fünfjahressumme von {fmt(total, currency_fmt)}).",
+                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val, currency_fmt)}**.")
                 else:
                     summary_text = {
-                        "english":  f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}** ({format_decimal(top_pct, self.currency_fmt)}% of {fyl} total of {fmt(total, self.currency_fmt)}).",
-                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val, self.currency_fmt)}** ({fyl} कुल {fmt(total, self.currency_fmt)} का {format_decimal(top_pct, self.currency_fmt)}%)।",
-                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val, self.currency_fmt)}** ({fyl} total {fmt(total, self.currency_fmt)} ka {format_decimal(top_pct, self.currency_fmt)}%).",
-                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val, self.currency_fmt)}** ({format_decimal(top_pct, self.currency_fmt)}% des {fyl}-Gesamts von {fmt(total, self.currency_fmt)}).",
-                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val, self.currency_fmt)}**.")
+                        "english":  f"**{top_lbl}** leads with **{fmt(top_val, currency_fmt)}** ({format_decimal(top_pct, currency_fmt)}% of {fyl} total of {fmt(total, currency_fmt)}).",
+                        "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val, currency_fmt)}** ({fyl} कुल {fmt(total, currency_fmt)} का {format_decimal(top_pct, currency_fmt)}%)।",
+                        "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val, currency_fmt)}** ({fyl} total {fmt(total, currency_fmt)} ka {format_decimal(top_pct, currency_fmt)}%).",
+                        "german":   f"**{top_lbl}** führt mit **{fmt(top_val, currency_fmt)}** ({format_decimal(top_pct, currency_fmt)}% des {fyl}-Gesamts von {fmt(total, currency_fmt)}).",
+                    }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val, currency_fmt)}**.")
                 lines.append(summary_text)
 
         if rows >= 2:
@@ -1456,7 +1571,7 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
             v2  = float(r2[num_col]) if num_col in r2.index else 0
             l2  = _fmt_date(r2[cat_col]) if cat_col == "period_date" else str(r2[cat_col])
             p2  = (v2 / total * 100) if total > 0 else 0
-            v2s = f"{format_count(v2, self.currency_fmt)}" if is_count else fmt(v2, self.currency_fmt)
+            v2s = f"{format_count(v2, currency_fmt)}" if is_count else fmt(v2, currency_fmt)
             if intent.get("intent_type") == "average":
                 second_text = {
                     "english":  f"**{l2}** has the second-highest average at **{v2s}**.",
@@ -1473,11 +1588,11 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
                     "of the total"
                 )
                 second_text = {
-                    "english":  f"**{l2}** is second at **{v2s}** ({format_decimal(p2, self.currency_fmt)}% {share_context}).",
-                    "hindi":    f"**{l2}** दूसरे स्थान पर — **{v2s}** ({format_decimal(p2, self.currency_fmt)}%)।",
-                    "hinglish": f"**{l2}** second hai — **{v2s}** ({format_decimal(p2, self.currency_fmt)}%).",
-                    "german":   f"**{l2}** liegt an zweiter Stelle mit **{v2s}** ({format_decimal(p2, self.currency_fmt)}%).",
-                }.get(lang, f"**{l2}** is second at **{v2s}** ({format_decimal(p2, self.currency_fmt)}%).")
+                    "english":  f"**{l2}** is second at **{v2s}** ({format_decimal(p2, currency_fmt)}% {share_context}).",
+                    "hindi":    f"**{l2}** दूसरे स्थान पर — **{v2s}** ({format_decimal(p2, currency_fmt)}%)।",
+                    "hinglish": f"**{l2}** second hai — **{v2s}** ({format_decimal(p2, currency_fmt)}%).",
+                    "german":   f"**{l2}** liegt an zweiter Stelle mit **{v2s}** ({format_decimal(p2, currency_fmt)}%).",
+                }.get(lang, f"**{l2}** is second at **{v2s}** ({format_decimal(p2, currency_fmt)}%).")
             lines.append(second_text)
 
         if cnt_col and cnt_col in df.columns and not is_count:
@@ -1514,10 +1629,10 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
                 ratio  = v1 / v2
                 bigger = l1 if v1 > v2 else l2
                 lines  = [{
-                    "english":  f"**{l1}** ({fmt(v1, self.currency_fmt)}) vs **{l2}** ({fmt(v2, self.currency_fmt)}) — **{bigger}** is **{format_decimal(ratio, self.currency_fmt)}×** larger, difference of {fmt(diff, self.currency_fmt)}.",
-                    "hindi":    f"**{l1}** ({fmt(v1, self.currency_fmt)}) बनाम **{l2}** ({fmt(v2, self.currency_fmt)}) — **{bigger}** **{format_decimal(ratio, self.currency_fmt)}×** बड़ा, अंतर {fmt(diff, self.currency_fmt)}।",
-                    "hinglish": f"**{l1}** ({fmt(v1, self.currency_fmt)}) vs **{l2}** ({fmt(v2, self.currency_fmt)}) — **{bigger}** **{format_decimal(ratio, self.currency_fmt)}×** bada, difference {fmt(diff, self.currency_fmt)}.",
-                    "german":   f"**{l1}** ({fmt(v1, self.currency_fmt)}) vs. **{l2}** ({fmt(v2, self.currency_fmt)}) — **{bigger}** ist **{format_decimal(ratio, self.currency_fmt)}×** größer, Differenz {fmt(diff, self.currency_fmt)}.",
+                    "english":  f"**{l1}** ({fmt(v1, currency_fmt)}) vs **{l2}** ({fmt(v2, currency_fmt)}) — **{bigger}** is **{format_decimal(ratio, currency_fmt)}×** larger, difference of {fmt(diff, currency_fmt)}.",
+                    "hindi":    f"**{l1}** ({fmt(v1, currency_fmt)}) बनाम **{l2}** ({fmt(v2, currency_fmt)}) — **{bigger}** **{format_decimal(ratio, currency_fmt)}×** बड़ा, अंतर {fmt(diff, currency_fmt)}।",
+                    "hinglish": f"**{l1}** ({fmt(v1, currency_fmt)}) vs **{l2}** ({fmt(v2, currency_fmt)}) — **{bigger}** **{format_decimal(ratio, currency_fmt)}×** bada, difference {fmt(diff, currency_fmt)}.",
+                    "german":   f"**{l1}** ({fmt(v1, currency_fmt)}) vs. **{l2}** ({fmt(v2, currency_fmt)}) — **{bigger}** ist **{format_decimal(ratio, currency_fmt)}×** größer, Differenz {fmt(diff, currency_fmt)}.",
                 }.get(lang, f"**{l1}** vs **{l2}**")]
 
         return "\n\n".join(lines) if lines else {
@@ -1537,7 +1652,7 @@ def build_chart(df: pd.DataFrame, intent: dict):
     try:
         if df is None or len(df) == 0 or len(df.columns) < 2:
             return None
-        if intent.get("intent_type") in ("list_detail", "description_search"):
+        if intent.get("intent_type") in ("list_detail", "description_search", "category_funding_relationship"):
             return None
 
         cat_col = None
@@ -1884,7 +1999,7 @@ SQL:"""
                     res = self._result(R("no_data",lang), sql, None, False)
                     self._mem(question, res["answer"])
                     return res
-                answer = generate_insight(df, intent, q_norm, lang)
+                answer = generate_insight(df, intent, q_norm, lang, self.currency_fmt)
                 res    = self._result(answer, sql, df, False)
                 self._mem(question, answer)
                 return res
@@ -1997,7 +2112,7 @@ SQL:"""
                 self.cache[ck] = res
                 return res
 
-            answer = generate_insight(df, intent, q_norm, lang)
+            answer = generate_insight(df, intent, q_norm, lang, self.currency_fmt)
             res    = self._result(answer, sql, df, False)
             self._mem(question, answer)
             self.cache[ck] = res
