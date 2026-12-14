@@ -12,8 +12,8 @@ Usage:
     # With custom Excel path:
     python src/pipeline.py --excel data/raw/myfile.xlsx
 
-    # Force re-load (drop and recreate tables):
-    python src/pipeline.py --reload
+    # Append to an existing database instead of replacing its tables:
+    python src/pipeline.py --append
 """
 
 import argparse
