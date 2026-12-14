@@ -1633,7 +1633,9 @@ class InvestmentChatbot:
         return os.getenv("GEMINI_API_KEY")
 
     def _key(self, q):
-        return hashlib.md5(q.lower().strip().encode()).hexdigest()
+        # Display locale changes rendered answers and tables, so it belongs in the cache key.
+        cache_input = f"{q.lower().strip()}|{self.currency_fmt}"
+        return hashlib.md5(cache_input.encode()).hexdigest()
 
     def _run_sql(self, sql: str, params=None):
         try:
