@@ -103,13 +103,13 @@ data/logs/          Cleaning log, validation report, quarantine
 
 ## Tests
 
-Run the focused chatbot regression tests with:
+Run the regression test suite with:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The relationship-analysis tests check that category × funding questions bypass fiscal-year clarification, use deterministic SQL, and return a descriptive summary without a misleading single-dimension chart.
+The suite covers chatbot query routing and relationship analysis, Gemini schema values, per-row quarantine payloads, numeric and null boolean-like cleaning, and accurate duplicate-removal audit entries. The same discovery command is run by GitHub Actions on pushes and pull requests to `main`.
 
 ## Limitations
 
