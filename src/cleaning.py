@@ -149,7 +149,8 @@ def clean(df: pd.DataFrame, log_path: str = "data/logs/cleaning_log.csv") -> tup
     for col in df.select_dtypes(include="object").columns:
         before = df[col].copy()
         df[col] = df[col].astype(str).str.strip()
-        changed = df[col] != before.astype(str).str.strip()
+        # Compare against the original values so whitespace-only changes are logged.
+        changed = df[col] != before.astype(str)
         for idx in df[changed].head(10).index:
             clog.record("R1_whitespace_strip", col, df.at[idx, "investment_id"],
                         before.at[idx], df.at[idx, col])
