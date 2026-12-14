@@ -740,7 +740,7 @@ elif page == "Chatbot":
                     with dl_cols[2]:
                         st.download_button(
                             label="⬇ PDF",
-                            data=to_pdf_bytes(raw_df, "Investment Intelligence Demo Data", localize_numeric_text(msg.get("content", ""), msg.get("currency_fmt", "us"), st.session_state.get("currency_fmt", "us"))),
+                            data=to_pdf_bytes(format_df_for_display(raw_df, st.session_state.get("currency_fmt", "us")), "Investment Intelligence Demo Data", localize_numeric_text(msg.get("content", ""), msg.get("currency_fmt", "us"), st.session_state.get("currency_fmt", "us"))),
                             file_name="investment_demo_data.pdf",
                             mime="application/pdf",
                             key=f"dl_pdf_{i}",
@@ -802,7 +802,7 @@ elif page == "Chatbot":
                 with dl_cols[2]:
                     st.download_button(
                         label="⬇ PDF",
-                        data=to_pdf_bytes(result.get("df_raw", df_res), "Investment Intelligence Demo Data", answer),
+                        data=to_pdf_bytes(format_df_for_display(result.get("df_raw", df_res), st.session_state.get("currency_fmt", "us")), "Investment Intelligence Demo Data", answer),
                         file_name="investment_demo_data.pdf",
                         mime="application/pdf",
                         key=f"dl_new_pdf_{_k}",
