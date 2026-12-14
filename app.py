@@ -578,7 +578,18 @@ elif page == "Validation Report":
 
     cols = [c for c in ["status", "rule_id", "rule_name", "severity",
                          "passed", "failed", "pass_rate"] if c in report_df.columns]
-    st.dataframe(report_df[cols].reset_index(drop=True), use_container_width=True)
+    report_display = report_df[cols].reset_index(drop=True).copy()
+    cfmt = st.session_state.get("currency_fmt", "us")
+    for count_col in ("passed", "failed", "total"):
+        if count_col in report_display.columns:
+            report_display[count_col] = report_display[count_col].map(
+                lambda value: format_record_count(value, cfmt)
+            )
+    if "pass_rate" in report_display.columns:
+        report_display["pass_rate"] = report_display["pass_rate"].map(
+            lambda value: f"{format_decimal(value, cfmt, 2)}%"
+        )
+    st.dataframe(report_display, use_container_width=True)
 
     st.subheader("Pass rate per rule")
     fig = px.bar(
