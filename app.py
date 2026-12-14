@@ -176,7 +176,7 @@ def to_pdf_bytes(df: pd.DataFrame, title: str, answer: str = "") -> bytes:
     # Title + subtitle
     elements.append(Paragraph(title, styles["Title"]))
     elements.append(Paragraph(
-        "Motherson Investment Intelligence — generated report",
+        "Illustrative demo dataset — generated report. Figures do not represent actual Motherson business data.",
         styles["Normal"],
     ))
     elements.append(Spacer(1, 8))
@@ -313,7 +313,7 @@ if page == "Dashboard":
     with c3:
         fy   = df_bud["budget_fy_2526"].sum() if "budget_fy_2526" in df_bud.columns else 0
         cfmt = st.session_state.get("currency_fmt", "us")
-        metric_card("FY 2025/26", format_currency(fy, cfmt), "current year")
+        metric_card("FY 2025/26", format_currency(fy, cfmt), "planned budget")
     with c4:
         metric_card("Plants", str(df_inv["plant"].nunique()), "global sites")
     with c5:
