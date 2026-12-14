@@ -388,15 +388,26 @@ if page == "Dashboard":
             st.plotly_chart(fig, use_container_width=True, key="dashboard_company")
 
     with col2:
-        st.subheader("Investment by category")
+        st.subheader("Investment records by category")
         cat = df_inv["investment_category"].value_counts().reset_index()
         cat.columns = ["Category", "Count"]
+        st.caption(f"Share of {len(df_inv):,} loaded investment records")
         fig = px.pie(
             cat, names="Category", values="Count",
             color_discrete_sequence=px.colors.qualitative.Set2,
             hole=0.4,
         )
-        fig.update_layout(height=CHART_HEIGHT, separators=plotly_separators(st.session_state.get("currency_fmt", "us")))
+        fig.update_traces(
+            textposition="inside",
+            texttemplate="%{percent:.1%}",
+            hovertemplate="%{label}<br>%{value:,} records (%{percent:.2%})<extra></extra>",
+        )
+        fig.update_layout(
+            height=CHART_HEIGHT,
+            separators=plotly_separators(st.session_state.get("currency_fmt", "us")),
+            uniformtext_minsize=10,
+            uniformtext_mode="hide",
+        )
         # FIX: unique key
         st.plotly_chart(fig, use_container_width=True, key="dashboard_category")
 
