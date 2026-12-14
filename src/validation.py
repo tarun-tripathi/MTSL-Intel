@@ -34,7 +34,7 @@ VALID_CATEGORIES = {
 VALID_FUNDING_SOURCES = {"Own", "Leasing", "Borrowings", "Customer", "Other", "Unknown"}
 VALID_TANGIBLE        = {"Tangible", "Intangible", "Unknown"}
 
-# FIX-B: matches the exact output of cleaning.py R9 standardisation
+# FIX-B: matches the exact output of cleaning.py R6 standardisation
 VALID_PRODUCTIVE = {"Productive", "Non Productive", "Unknown"}
 
 VALID_MPP_LEVELS = {">=1m", ">=500k & <1m", ">=200k & <500k", "<200k", "Unknown", "No L1-L3 Given"}
@@ -169,7 +169,7 @@ def validate(
     r = ValidationResult("V09", "tangible_intangible in valid set", "SOFT", "tangible_intangible")
     _check_value_set(df, "tangible_intangible", VALID_TANGIBLE, r); results.append(r)
 
-    # FIX-B: uses corrected VALID_PRODUCTIVE matching cleaning R9 output
+    # FIX-B: uses corrected VALID_PRODUCTIVE matching cleaning R6 output
     r = ValidationResult("V10", "productive_non_productive in valid set", "SOFT", "productive_non_productive")
     _check_value_set(df, "productive_non_productive", VALID_PRODUCTIVE, r); results.append(r)
 
