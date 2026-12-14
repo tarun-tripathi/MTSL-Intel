@@ -12,7 +12,7 @@ import os
 
 import pandas as pd
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, URL
 
 log = logging.getLogger("database")
 
@@ -86,7 +86,15 @@ def get_engine(host=None, port=None, dbname=None, user=None, password=None) -> E
     user     = user     or os.getenv("DB_USER",     "postgres")
     password = password or os.getenv("DB_PASSWORD", "")
 
-    url = f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{dbname}"
+    # URL.create safely handles special characters in passwords and database names.
+    url = URL.create(
+        "postgresql+psycopg2",
+        username=user,
+        password=password,
+        host=host,
+        port=port,
+        database=dbname,
+    )
     try:
         engine = create_engine(url, pool_pre_ping=True)
         with engine.connect() as conn:
