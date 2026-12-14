@@ -18,7 +18,7 @@ A Streamlit application and chatbot prototype for exploring a five-year capital 
 - **Dashboard:** budget by company, region and fiscal year, investment categories, funding sources and top plants.
 - **Data Explorer:** filter investments by company, region, category and plant, and download as CSV.
 - **Validation Report:** pass rate for every validation rule, plus the rows that were quarantined.
-- **Chatbot:** answers questions in English, Hindi, Hinglish and German. Results can be downloaded as CSV, Excel or PDF, and the generated SQL is always shown.
+- **Chatbot:** answers questions in English, Hindi, Hinglish and German. Category-versus-funding questions use a deterministic SQL cross-tab over all loaded records, with counts and within-category / within-funding percentages; they do not require a fiscal-year choice. Results can be downloaded as CSV, Excel or PDF, and the generated SQL is always shown.
 
 ## Demo data notice
 
@@ -52,7 +52,7 @@ Excel file
 Streamlit app (Dashboard, Data Explorer, Validation Report, Chatbot, Pipeline with workbook upload)
 ```
 
-**Chatbot flow:** a rule-based intent parser first detects the company, region, plant, category and fiscal year in the question and builds the SQL. If it cannot handle the question, Google Gemini 2.5 Flash generates the SQL instead. The query is then run on PostgreSQL and the result is shown as a table and chart.
+**Chatbot flow:** a rule-based intent parser first detects the company, region, plant, category and fiscal year in the question and builds the SQL. Structural questions (including category × funding-source analysis) use all applicable loaded records without asking for a fiscal year. If the rule-based builder cannot handle a question, Google Gemini 2.5 Flash is used as a fallback to generate SQL. The query is then run on PostgreSQL and the result is shown as a table; charts are shown when a single-dimensional chart is appropriate.
 
 ## Tech stack
 
@@ -100,6 +100,16 @@ data/logs/          Cleaning log, validation report, quarantine
 - Chatbot queries run in a PostgreSQL read-only transaction and have a 15-second statement timeout.
 - The Python SQL check is a basic guard, not a complete SQL parser or security boundary. Do not expose this prototype to untrusted users or treat it as production-hardened.
 - For any shared deployment, configure a dedicated least-privilege database account for chatbot reads, separate from the account used by the ingestion pipeline. Restrict that account to the required tables and avoid using a PostgreSQL superuser such as `postgres` for the public app.
+
+## Tests
+
+Run the focused chatbot regression tests with:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The relationship-analysis tests check that category × funding questions bypass fiscal-year clarification, use deterministic SQL, and return a descriptive summary without a misleading single-dimension chart.
 
 ## Limitations
 
