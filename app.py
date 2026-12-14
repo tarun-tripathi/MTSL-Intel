@@ -237,6 +237,7 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.caption("Investment Planning Intelligence")
+    st.caption("Demo data only — not actual Motherson business records.")
     st.divider()
 
     page = st.radio(
@@ -281,7 +282,7 @@ with st.sidebar:
 
 if page == "Dashboard":
     st.title("Investment Planning Dashboard")
-    st.caption("Motherson Group — 5-year investment plan 2025/26 to 2029/30")
+    st.caption("Demo dataset — illustrative 5-year investment plan (2025/26 to 2029/30).")
 
     try:
         engine = get_db_engine()
@@ -665,7 +666,7 @@ elif page == "Chatbot":
                         st.download_button(
                             label="⬇ CSV",
                             data=csv,
-                            file_name="motherson_data.csv",
+                            file_name="investment_demo_data.csv",
                             mime="text/csv",
                             key=f"dl_csv_{i}",
                             use_container_width=True,
@@ -674,7 +675,7 @@ elif page == "Chatbot":
                         st.download_button(
                             label="⬇ Excel",
                             data=to_excel_bytes(raw_df),
-                            file_name="motherson_data.xlsx",
+                            file_name="investment_demo_data.xlsx",
                             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                             key=f"dl_xlsx_{i}",
                             use_container_width=True,
@@ -682,8 +683,8 @@ elif page == "Chatbot":
                     with dl_cols[2]:
                         st.download_button(
                             label="⬇ PDF",
-                            data=to_pdf_bytes(raw_df, "Motherson Investment Data", msg.get("content", "")),
-                            file_name="motherson_data.pdf",
+                            data=to_pdf_bytes(raw_df, "Investment Intelligence Demo Data", msg.get("content", "")),
+                            file_name="investment_demo_data.pdf",
                             mime="application/pdf",
                             key=f"dl_pdf_{i}",
                             use_container_width=True,
@@ -726,7 +727,7 @@ elif page == "Chatbot":
                     st.download_button(
                         label="⬇ CSV",
                         data=result["csv_data"],
-                        file_name="motherson_data.csv",
+                        file_name="investment_demo_data.csv",
                         mime="text/csv",
                         key=f"dl_new_csv_{_k}",
                         use_container_width=True,
@@ -735,7 +736,7 @@ elif page == "Chatbot":
                     st.download_button(
                         label="⬇ Excel",
                         data=to_excel_bytes(df_res),
-                        file_name="motherson_data.xlsx",
+                        file_name="investment_demo_data.xlsx",
                         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         key=f"dl_new_xlsx_{_k}",
                         use_container_width=True,
@@ -743,8 +744,8 @@ elif page == "Chatbot":
                 with dl_cols[2]:
                     st.download_button(
                         label="⬇ PDF",
-                        data=to_pdf_bytes(df_res, "Motherson Investment Data", answer),
-                        file_name="motherson_data.pdf",
+                        data=to_pdf_bytes(df_res, "Investment Intelligence Demo Data", answer),
+                        file_name="investment_demo_data.pdf",
                         mime="application/pdf",
                         key=f"dl_new_pdf_{_k}",
                         use_container_width=True,
