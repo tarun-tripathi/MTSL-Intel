@@ -237,8 +237,8 @@ def clean(df: pd.DataFrame, log_path: str = "data/logs/cleaning_log.csv") -> tup
 
     # ── R7: boolean-like columns ───────────────────────────
     log.info("R7 — normalising boolean-like columns")
-    yes_vals = {"yes", "y", "1", "true", "x"}
-    no_vals  = {"no", "n", "0", "false", ""}
+    yes_vals = {"yes", "y", "1", "1.0", "true", "x"}
+    no_vals  = {"no", "n", "0", "0.0", "false", ""}
     for col in BOOLEAN_LIKE_COLS:
         if col not in df.columns:
             continue
