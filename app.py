@@ -143,6 +143,13 @@ def format_table_for_display(df: pd.DataFrame, currency_fmt: str = "us") -> pd.D
     return out
 
 
+def format_decimal(value, currency_fmt: str = "us", decimals: int = 1) -> str:
+    result = f"{float(value):,.{decimals}f}"
+    if currency_fmt == "eu":
+        result = result.replace(",", "§").replace(".", ",").replace("§", ".")
+    return result
+
+
 def format_record_count(n: int, currency_fmt: str = "us") -> str:
     """Locale-aware integer formatter (e.g. 5,116 vs 5.116)."""
     s = f"{n:,}"
@@ -551,7 +558,7 @@ elif page == "Validation Report":
     with c1: metric_card("Rules run",    str(len(report_df)))
     with c2: metric_card("Rules passed", str(passed))
     with c3: metric_card("Rules failed", str(failed))
-    with c4: metric_card("Pass rate",    f"{avg_pr:.1f}%")
+    with c4: metric_card("Pass rate",    f"{format_decimal(avg_pr, st.session_state.get('currency_fmt', 'us'))}%")
 
     st.divider()
 
@@ -568,7 +575,8 @@ elif page == "Validation Report":
         text="pass_rate",
     )
     fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
-    fig.update_layout(plot_bgcolor="white", height=420, xaxis_range=[0, 105])
+    fig.update_layout(plot_bgcolor="white", height=420, xaxis_range=[0, 105],
+                      separators=plotly_separators(st.session_state.get("currency_fmt", "us")))
     fig.update_yaxes(title=None)
     # FIX: unique key
     st.plotly_chart(fig, use_container_width=True, key="validation_chart")
@@ -894,7 +902,7 @@ elif page == "Pipeline":
                 with c3:
                     st.metric("Quarantined", format_record_count(val.get("quarantine_rows", 0), st.session_state.get("currency_fmt", "us")))
                 with c4:
-                    st.metric("Validation pass rate", f"{val.get('overall_pass_rate', 0):.1f}%")
+                    st.metric("Validation pass rate", f"{format_decimal(val.get('overall_pass_rate', 0), st.session_state.get('currency_fmt', 'us'))}%")
 
                 st.subheader("Database load")
                 st.json(db)
