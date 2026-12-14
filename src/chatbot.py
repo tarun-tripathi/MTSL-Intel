@@ -1537,6 +1537,8 @@ class InvestmentChatbot:
             with self.engine.connect() as conn:
                 # Enforce read-only execution at the PostgreSQL transaction level.
                 conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+                # Bound query execution time so a generated SELECT cannot run indefinitely.
+                conn.exec_driver_sql("SET LOCAL statement_timeout = '15s'")
                 res = conn.execute(text(sql), params or {})
                 return pd.DataFrame(res.fetchall(), columns=res.keys())
         except Exception as e:
