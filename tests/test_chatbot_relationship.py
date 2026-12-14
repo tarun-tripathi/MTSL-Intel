@@ -52,7 +52,7 @@ class TopRegionCountTests(unittest.TestCase):
 
         self.assertNotIn("52.8%", answer)
         self.assertNotIn("4,795 total", answer)
-        self.assertEqual(answer.count("\\n"), 0)
+        self.assertNotIn("\\n", answer)
 
     def test_top_five_regions_sql_is_count_based_and_limited(self):
         q_norm = normalise(self.QUESTION.lower())
