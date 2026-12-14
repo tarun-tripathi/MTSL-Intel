@@ -1032,6 +1032,7 @@ elif page == "Pipeline":
 
     st.divider()
     st.subheader("Generated pipeline logs")
+    st.caption("The cleaning audit trail records representative examples for selected high-volume rules; it is not a row-by-row log of every changed cell.")
     for fname, label in [
         ("data/logs/pipeline.log", "Pipeline log"),
         ("data/logs/cleaning_log.csv", "Cleaning audit trail"),
