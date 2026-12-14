@@ -574,7 +574,7 @@ elif page == "Chatbot":
     chatbot = st.session_state.chatbot
  
     # Warn if the Gemini key is missing
-    if not chatbot.ollama_available:
+    if not chatbot.gemini_available:
         st.warning("Gemini is not configured. Add GEMINI_API_KEY to Streamlit secrets or your .env file.")
  
     # ── Process suggestion click ──────────────────────────
