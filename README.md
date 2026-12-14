@@ -20,6 +20,10 @@ A Streamlit application and chatbot prototype for exploring a five-year capital 
 - **Validation Report:** pass rate for every validation rule, plus the rows that were quarantined.
 - **Chatbot:** answers questions in English, Hindi, Hinglish and German. Results can be downloaded as CSV, Excel or PDF, and the generated SQL is always shown.
 
+## Demo data notice
+
+This project uses demonstration/sample data, not Motherson's actual investment or operational records. Figures, record counts, company or plant examples, regional breakdowns, screenshots and chatbot outputs are illustrative only and must not be interpreted or quoted as verified Motherson business information. The source workbook used for the demonstration is not included in this public repository.
+
 ## Data and validation
 
 **Demo-data notice:** This public repository uses demonstration/sample data, not Motherson's actual investment or operational records. Any sample figures, company or plant labels, financial amounts, record counts and chatbot outputs are illustrative only and must not be treated as verified Motherson information. The original workbook used during development is not included in this repository.
