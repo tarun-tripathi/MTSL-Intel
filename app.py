@@ -155,7 +155,7 @@ def localize_numeric_text(value: str, source_fmt: str, target_fmt: str) -> str:
     """Switch numeric separators in already-rendered chatbot text without changing values."""
     if source_fmt == target_fmt or not value:
         return value
-    pattern = re.compile(r"(?<![\\w/])(?:\\d{1,3}(?:[,.]\\d{3})+(?:[,.]\\d+)?|\\d+[.,]\\d+)(?:[BMK])?")
+    pattern = re.compile(r"(?<![\w/])(?:\d{1,3}(?:[,.]\d{3})+(?:[,.]\d+)?|\d+[.,]\d+)(?:[BMK])?")
     def swap(match):
         token = match.group(0)
         return token.replace(",", "§").replace(".", ",").replace("§", ".")
@@ -643,6 +643,7 @@ elif page == "Chatbot":
             "chart":         result["chart_data"],
             "df":            result.get("df"),
             "df_raw":        result.get("df_raw"),
+            "currency_fmt":  st.session_state.get("currency_fmt", "us"),
             "csv_data":      result.get("csv_data"),
             "rows":          result.get("rows", 0),
             "clarification": result.get("clarification", False),
