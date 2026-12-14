@@ -133,7 +133,7 @@ STRUCTURAL_INTENTS = {
     "by_company_count", "by_region_count", "average",
     "cashflow", "tangible_split", "by_category", "by_fiscal_year",
     "count_plants", "count_regions", "description_search",
-    "category_funding_relationship",
+    "category_funding_relationship", "funding_distribution",
 }
 
 
@@ -826,6 +826,12 @@ def parse_intent(q_norm: str, q_raw: str) -> dict:
     # ── Intent type ────────────────────────────────────────
     # Cross-dimensional categorical analysis is structural, not fiscal-year-specific.
     if (
+        intent["category"]
+        and re.search(r"\b(funding|source of funding|funding source|financing)\b", q_norm)
+        and re.search(r"\b(unknown|missing|unspecified|not specified|breakdown|distribution|why|reason|high|higher)\b", q_norm)
+    ):
+        intent["intent_type"] = "funding_distribution"
+    elif (
         re.search(r"\b(category|categor(?:y|ies)|investment categor)\b", q_norm)
         and re.search(r"\b(funding|source of funding|funding source)\b", q_norm)
         and re.search(r"\b(relationship|relate|related|relates|between|pattern|cross.?tab|breakdown|association|correlation|analyse|analyze)\b", q_norm)
@@ -938,7 +944,7 @@ def build_sql(intent: dict, q_norm: str, q_raw: str):
     thr   = intent["threshold"]
     itype = intent["intent_type"]
 
-    def where(extras=None):
+    def where(extras=None, include_category=True):
         conds  = []
         params = {}
         if co:
@@ -953,7 +959,7 @@ def build_sql(intent: dict, q_norm: str, q_raw: str):
         if cust:
             conds.append("LOWER(i.customer) LIKE :customer")
             params["customer"] = f"%{cust.lower()}%"
-        if cat:
+        if cat and include_category:
             conds.append("i.investment_category = :category")
             params["category"] = cat
         if dt:
@@ -1189,6 +1195,27 @@ def build_sql(intent: dict, q_norm: str, q_raw: str):
             {join} {w} ORDER BY b.{fc} DESC {lim or 'LIMIT 10'}
         """, p
 
+    # Category-specific missing-funding investigation. Keep all categories in the
+    # result so the requested category can be compared with the rest of the dataset.
+    if itype == "funding_distribution":
+        w, p = where(include_category=False)
+        return f"""
+            SELECT
+                i.investment_category,
+                i.source_of_funding,
+                COUNT(*) AS investment_count,
+                ROUND(100.0 * COUNT(*) /
+                    NULLIF(SUM(COUNT(*)) OVER (PARTITION BY i.investment_category), 0), 2
+                ) AS category_pct,
+                ROUND(100.0 * COUNT(*) /
+                    NULLIF(SUM(COUNT(*)) OVER (PARTITION BY i.source_of_funding), 0), 2
+                ) AS funding_pct
+            FROM investments i
+            {w}
+            GROUP BY i.investment_category, i.source_of_funding
+            ORDER BY i.investment_category, investment_count DESC
+        """, p
+
     # Category × funding-source relationship: all loaded records, no fiscal-year filter.
     if itype == "category_funding_relationship":
         w, p = where()
@@ -1374,6 +1401,45 @@ def generate_insight(
     if df is None or df.empty:
         return ""
     try:
+        if intent.get("intent_type") == "funding_distribution":
+            counts = pd.to_numeric(df["investment_count"], errors="coerce").fillna(0)
+            total = int(counts.sum())
+            target = str(intent.get("category") or "Unknown")
+            category_rows = df[df["investment_category"].astype(str).str.casefold() == target.casefold()]
+            if category_rows.empty:
+                return f"_No funding records were found for {target}._"
+
+            category_total = int(pd.to_numeric(category_rows["investment_count"], errors="coerce").fillna(0).sum())
+            unknown_rows = category_rows[category_rows["source_of_funding"].astype(str).str.casefold() == "unknown"]
+            unknown_count = int(pd.to_numeric(unknown_rows["investment_count"], errors="coerce").fillna(0).sum())
+            unknown_pct = (unknown_count / category_total * 100) if category_total else 0.0
+
+            all_unknown_rows = df[df["source_of_funding"].astype(str).str.casefold() == "unknown"]
+            all_unknown = int(pd.to_numeric(all_unknown_rows["investment_count"], errors="coerce").fillna(0).sum())
+            other_total = total - category_total
+            other_unknown = all_unknown - unknown_count
+            other_unknown_pct = (other_unknown / other_total * 100) if other_total else 0.0
+
+            category_breakdown = category_rows.sort_values("investment_count", ascending=False)
+            breakdown = []
+            for _, row in category_breakdown.iterrows():
+                source = str(row["source_of_funding"])
+                count = int(float(row["investment_count"]))
+                pct = float(row["category_pct"])
+                breakdown.append(f"**{source}**: {format_count(count, currency_fmt)} ({format_decimal(pct, currency_fmt)}%)")
+
+            message = (
+                f"In **{target}**, funding is marked **Unknown** for **{format_count(unknown_count, currency_fmt)} "
+                f"of {format_count(category_total, currency_fmt)}** records ({format_decimal(unknown_pct, currency_fmt)}%). "
+                f"Across the other categories, the Unknown share is {format_decimal(other_unknown_pct, currency_fmt)}% "
+                f"({format_count(other_unknown)} of {format_count(other_total)} records). "
+                f"That is a difference of {format_decimal(unknown_pct - other_unknown_pct, currency_fmt)} percentage points. "
+                f"Funding breakdown in {target}: " + "; ".join(breakdown) + ". "
+                "The dataset records the funding label but does not contain a reason or explanation field for missing values. "
+                "Therefore, it shows that Unknown funding is more common here, but it cannot establish why."
+            )
+            return message
+
         if intent.get("intent_type") == "category_funding_relationship":
             total = int(pd.to_numeric(df["investment_count"], errors="coerce").fillna(0).sum())
             category_totals = df.groupby("investment_category")["investment_count"].sum().sort_values(ascending=False)
@@ -1679,7 +1745,7 @@ def build_chart(df: pd.DataFrame, intent: dict):
     try:
         if df is None or len(df) == 0 or len(df.columns) < 2:
             return None
-        if intent.get("intent_type") in ("list_detail", "description_search", "category_funding_relationship"):
+        if intent.get("intent_type") in ("list_detail", "description_search", "category_funding_relationship", "funding_distribution"):
             return None
 
         cat_col = None
