@@ -1432,7 +1432,7 @@ def generate_insight(
                 f"In **{target}**, funding is marked **Unknown** for **{format_count(unknown_count, currency_fmt)} "
                 f"of {format_count(category_total, currency_fmt)}** records ({format_decimal(unknown_pct, currency_fmt)}%). "
                 f"Across the other categories, the Unknown share is {format_decimal(other_unknown_pct, currency_fmt)}% "
-                f"({format_count(other_unknown)} of {format_count(other_total)} records). "
+                f"({format_count(other_unknown, currency_fmt)} of {format_count(other_total, currency_fmt)} records). "
                 f"That is a difference of {format_decimal(unknown_pct - other_unknown_pct, currency_fmt)} percentage points. "
                 f"Funding breakdown in {target}: " + "; ".join(breakdown) + ". "
                 "The dataset records the funding label but does not contain a reason or explanation field for missing values. "
