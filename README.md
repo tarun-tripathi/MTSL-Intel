@@ -26,8 +26,6 @@ This project uses demonstration/sample data, not Motherson's actual investment o
 
 ## Data and validation
 
-**Demo-data notice:** This public repository uses demonstration/sample data, not Motherson's actual investment or operational records. Any sample figures, company or plant labels, financial amounts, record counts and chatbot outputs are illustrative only and must not be treated as verified Motherson information. The original workbook used during development is not included in this repository.
-
 | Component | Implementation |
 |---|---|
 | Ingestion | Excel workbook, configured header row, column standardisation |
