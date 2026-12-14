@@ -1950,9 +1950,26 @@ SQL:"""
 
             # Safety — if nothing resolved, give a helpful message, not "unsafe"
             if not sql:
-                answer = R("cant_answer",lang)
-                if self.gemini_status_message:
-                    answer += "\n\n⚠️ **Gemini fallback status:** " + self.gemini_status_message
+                if self.gemini_status == "quota_exhausted":
+                    answer = (
+                        "I couldn't process this question because it needs Gemini fallback, "
+                        "and the Gemini API quota has been reached. Other questions supported "
+                        "by the built-in rule-based system are still available."
+                    )
+                elif self.gemini_status == "rate_limited":
+                    answer = (
+                        "I couldn't process this question because Gemini fallback is temporarily "
+                        "rate-limited. Built-in supported questions are still available; please try again later."
+                    )
+                elif self.gemini_status == "authentication_error":
+                    answer = (
+                        "I couldn't process this question because Gemini fallback has an API "
+                        "authentication problem. Built-in supported questions are still available."
+                    )
+                elif self.gemini_status_message:
+                    answer = R("cant_answer",lang) + "\\n\\n" + self.gemini_status_message
+                else:
+                    answer = R("cant_answer",lang)
                 res = self._result(answer, None, None, False)
                 self._mem(question, res["answer"])
                 # Do not cache transient Gemini quota/rate-limit failures.
