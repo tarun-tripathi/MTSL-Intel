@@ -42,6 +42,47 @@ class CategoryFundingRelationshipTests(unittest.TestCase):
         self.assertNotIn("investment_budget", sql)
         self.assertEqual(params, {})
 
+    def test_unknown_funding_question_routes_to_deterministic_distribution(self):
+        question = "Why is unknown funding high in EHS?"
+        q_norm = normalise(question.lower())
+        intent = parse_intent(q_norm, question.lower())
+
+        self.assertEqual(intent["intent_type"], "funding_distribution")
+        self.assertEqual(intent["category"], "Environment, Health & Safety (EHS)")
+        self.assertFalse(needs_year(intent))
+
+        built = build_sql(intent, q_norm, question.lower())
+        self.assertIsNotNone(built)
+        sql, params = built
+        self.assertIn("FROM investments i", sql)
+        self.assertIn("i.source_of_funding", sql)
+        self.assertIn("GROUP BY i.investment_category, i.source_of_funding", sql)
+        self.assertNotIn("investment_budget", sql)
+        self.assertNotIn("WHERE i.investment_category = :category", sql)
+        self.assertEqual(params, {})
+        
+    def test_unknown_funding_insight_compares_category_and_rest_without_claiming_cause(self):
+        frame = pd.DataFrame([
+            {"investment_category": "Environment, Health & Safety (EHS)", "source_of_funding": "Own",
+             "investment_count": 189, "category_pct": 54.94, "funding_pct": 43.0},
+            {"investment_category": "Environment, Health & Safety (EHS)", "source_of_funding": "Unknown",
+             "investment_count": 151, "category_pct": 43.90, "funding_pct": 10.0},
+            {"investment_category": "Environment, Health & Safety (EHS)", "source_of_funding": "Borrowings",
+             "investment_count": 4, "category_pct": 1.16, "funding_pct": 4.0},
+            {"investment_category": "Others", "source_of_funding": "Own",
+             "investment_count": 250, "category_pct": 71.43, "funding_pct": 57.0},
+            {"investment_category": "Others", "source_of_funding": "Unknown",
+             "investment_count": 100, "category_pct": 28.57, "funding_pct": 6.6},
+        ])
+        intent = {"intent_type": "funding_distribution", "category": "Environment, Health & Safety (EHS)"}
+        answer = generate_insight(frame, intent, "why unknown funding high in ehs", "english")
+
+        self.assertIn("151 of 344", answer)
+        self.assertIn("43.9%", answer)
+        self.assertIn("28.6%", answer)
+        self.assertIn("cannot establish why", answer)
+        self.assertIsNone(build_chart(frame, intent))
+
     def test_cross_tab_uses_table_not_misleading_single_dimension_chart(self):
         frame = pd.DataFrame([
             {"investment_category": "Customer projects new", "source_of_funding": "Own",
