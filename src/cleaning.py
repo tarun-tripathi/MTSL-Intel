@@ -261,7 +261,8 @@ def clean(df: pd.DataFrame, log_path: str = "data/logs/cleaning_log.csv") -> tup
     # Drop a row only when every cleaned source column is identical.
     log.info("R8 — removing exact duplicate records")
     before = len(df)
-    dupes = df[df.duplicated(keep=False)]
+    # Log only rows that are actually removed; keep-last rows are not drops.
+    dupes = df[df.duplicated(keep="last")]
     if len(dupes):
         for idx in dupes.index:
             clog.record(
