@@ -684,7 +684,15 @@ elif page == "Chatbot":
     st.title("Investment Data Chatbot")
     st.caption("Ask questions about investment data in plain English, Hindi, Hinglish, or German.")
  
-    if "chatbot" not in st.session_state:
+    # Recreate stale chatbot objects left in Streamlit session state after
+    # code deployments that add new instance attributes.
+    chatbot_needs_refresh = (
+        "chatbot" not in st.session_state
+        or not hasattr(st.session_state.chatbot, "gemini_status")
+        or not hasattr(st.session_state.chatbot, "gemini_status_message")
+        or not hasattr(st.session_state.chatbot, "gemini_available")
+    )
+    if chatbot_needs_refresh:
         try:
             engine = get_db_engine()
             st.session_state.chatbot = InvestmentChatbot(engine=engine)
