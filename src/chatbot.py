@@ -1517,8 +1517,7 @@ class InvestmentChatbot:
                 self.llm_init_error = f"init exception: {e!r}"
                 _log.exception("[LLM] Gemini setup failed")
 
-        # Backward-compat flag used by app.py
-        self.ollama_available = (self.llm_provider != "none")
+        self.gemini_available = (self.llm_provider == "gemini")
 
     def _get_gemini_key(self):
         """Fetch Gemini API key from Streamlit secrets or environment."""
@@ -1536,6 +1535,8 @@ class InvestmentChatbot:
     def _run_sql(self, sql: str, params=None):
         try:
             with self.engine.connect() as conn:
+                # Enforce read-only execution at the PostgreSQL transaction level.
+                conn.exec_driver_sql("SET TRANSACTION READ ONLY")
                 res = conn.execute(text(sql), params or {})
                 return pd.DataFrame(res.fetchall(), columns=res.keys())
         except Exception as e:
