@@ -1827,8 +1827,11 @@ SQL:"""
     # ── MAIN ──────────────────────────────────────────────
     def ask(self, question: str) -> dict:
         self._last_intent = {}
-        self.gemini_status = "ready" if self.gemini_available else "not_configured"
-        self.gemini_status_message = None if self.gemini_available else self.llm_init_error
+        # Keep quota/rate-limit warnings visible across turns until a later
+        # successful Gemini request clears them.
+        if self.gemini_status not in {"quota_exhausted", "rate_limited", "authentication_error"}:
+            self.gemini_status = "ready" if self.gemini_available else "not_configured"
+            self.gemini_status_message = None if self.gemini_available else self.llm_init_error
         try:
             lang  = detect_lang(question)
             q_raw = question.lower().strip()
