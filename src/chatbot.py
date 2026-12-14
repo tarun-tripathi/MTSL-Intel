@@ -536,7 +536,7 @@ Always return ONLY raw SQL — no explanation, no markdown, no commentary.
 
 === EXACT SCHEMA (never invent columns or tables) ===
 
-TABLE investments  (5,116 valid rows after validation)
+TABLE investments  (row count depends on the loaded dataset)
   row_id          SERIAL PRIMARY KEY
   investment_id   INTEGER  -- per-plant counter, NOT unique across plants
   company         TEXT     -- values: 'SMP', 'SMRC', 'MDRSC', 'Other'
