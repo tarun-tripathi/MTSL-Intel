@@ -515,7 +515,6 @@ def is_safe(sql: str) -> bool:
 
 def sanitise(sql: str) -> str:
     if not sql: return sql
-    sql = re.sub(r'\bfiscal_year\s*=\s*[\'"]?20\d\d/?2\d[\'"]?', "1=1", sql, flags=re.I)
     sql = re.sub(r'\binvestments_budget\b', "investment_budget", sql, flags=re.I)
     sql = re.sub(
         r'\bFROM\s+(customers|projects|budget)\b',
