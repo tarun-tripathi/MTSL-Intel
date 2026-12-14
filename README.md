@@ -95,6 +95,12 @@ src/chatbot.py      Intent parser, SQL builder, Gemini fallback
 data/logs/          Cleaning log, validation report, quarantine
 ```
 
+## Security notes
+
+- Chatbot queries run in a PostgreSQL read-only transaction and have a 15-second statement timeout.
+- The Python SQL check is a basic guard, not a complete SQL parser or security boundary. Do not expose this prototype to untrusted users or treat it as production-hardened.
+- For any shared deployment, configure a dedicated least-privilege database account for chatbot reads, separate from the account used by the ingestion pipeline. Restrict that account to the required tables and avoid using a PostgreSQL superuser such as `postgres` for the public app.
+
 ## Limitations
 
 - The chatbot's rule-based parser covers common question types; unusual questions rely on Gemini and may need rephrasing.
