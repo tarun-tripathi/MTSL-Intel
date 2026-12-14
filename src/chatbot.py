@@ -1555,6 +1555,35 @@ def generate_insight(
                 + "These are descriptive associations, not evidence of causation."
             )
 
+        if intent.get("intent_type") == "by_region_count":
+            # The query may be limited to the top N regions. Never use the
+            # sum of those returned rows as the denominator for an overall
+            # percentage; it is only the top-N subtotal, not the table total.
+            ranked = df[["region", "investment_count"]].copy()
+            ranked["investment_count"] = pd.to_numeric(
+                ranked["investment_count"], errors="coerce"
+            ).fillna(0)
+            ranked = ranked.sort_values("investment_count", ascending=False)
+            entries = [
+                f"**{row.region}**: **{format_count(row.investment_count, currency_fmt)}**"
+                for row in ranked.itertuples(index=False)
+            ]
+            if lang == "hindi":
+                return "निवेशों की संख्या के आधार पर शीर्ष क्षेत्र:\n" + "\n".join(
+                    f"{index}. {entry}" for index, entry in enumerate(entries, 1)
+                )
+            if lang == "hinglish":
+                return "Investment count ke hisaab se top regions:\n" + "\n".join(
+                    f"{index}. {entry}" for index, entry in enumerate(entries, 1)
+                )
+            if lang == "german":
+                return "Top-Regionen nach Anzahl der Investitionen:\n" + "\n".join(
+                    f"{index}. {entry}" for index, entry in enumerate(entries, 1)
+                )
+            return "Top regions by investment count:\n" + "\n".join(
+                f"{index}. {entry}" for index, entry in enumerate(entries, 1)
+            )
+
         rows  = len(df)
         cols  = list(df.columns)
         fc    = intent.get("fy_col") or "budget_fy_2526"
