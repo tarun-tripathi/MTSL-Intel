@@ -370,8 +370,9 @@ if page == "Dashboard":
             co.columns = ["Company", "Budget (k€)"]
             co = co.sort_values("Budget (k€)", ascending=False)
             cfmt = st.session_state.get("currency_fmt", "us")
+            co["Budget (€M)"] = co["Budget (k€)"] / 1000
             fig = px.bar(
-                co, x="Company", y="Budget (k€)",
+                co, x="Company", y="Budget (€M)",
                 text=co["Budget (k€)"].apply(lambda v: format_chart_label(v, cfmt)),
                 color_discrete_sequence=["#dc2626"],
             )
@@ -382,6 +383,7 @@ if page == "Dashboard":
             )
             fig.update_traces(textposition="outside")
             fig.update_xaxes(title=None)
+            fig.update_yaxes(title="Budget (€M)", tickformat=".0f")
             # FIX: unique key
             st.plotly_chart(fig, use_container_width=True, key="dashboard_company")
 
@@ -407,8 +409,9 @@ if page == "Dashboard":
             reg.columns = ["Region", "Budget (k€)"]
             reg = reg.sort_values("Budget (k€)", ascending=True)
             cfmt = st.session_state.get("currency_fmt", "us")
+            reg["Budget (€M)"] = reg["Budget (k€)"] / 1000
             fig = px.bar(
-                reg, x="Budget (k€)", y="Region", orientation="h",
+                reg, x="Budget (€M)", y="Region", orientation="h",
                 text=reg["Budget (k€)"].apply(lambda v: format_chart_label(v, cfmt)),
                 color_discrete_sequence=["#1d4ed8"],
             )
@@ -419,6 +422,7 @@ if page == "Dashboard":
             )
             fig.update_traces(textposition="outside")
             fig.update_yaxes(title=None)
+            fig.update_xaxes(title="Budget (€M)", tickformat=".0f")
             # FIX: unique key
             st.plotly_chart(fig, use_container_width=True, key="dashboard_region")
 
@@ -438,8 +442,9 @@ if page == "Dashboard":
         if trend:
             tdf = pd.DataFrame(trend)
             cfmt = st.session_state.get("currency_fmt", "us")
+            tdf["Budget (€M)"] = tdf["Budget (k€)"] / 1000
             fig = px.line(
-                tdf, x="Year", y="Budget (k€)", markers=True,
+                tdf, x="Year", y="Budget (€M)", markers=True,
                 color_discrete_sequence=["#dc2626"],
                 text=tdf["Budget (k€)"].apply(lambda v: format_chart_label(v, cfmt)),
             )
@@ -447,6 +452,7 @@ if page == "Dashboard":
             fig.update_layout(plot_bgcolor="white", height=CHART_HEIGHT,
                               separators=plotly_separators(cfmt))
             fig.update_xaxes(title=None)
+            fig.update_yaxes(title="Budget (€M)", tickformat=".0f")
             # FIX: unique key
             st.plotly_chart(fig, use_container_width=True, key="dashboard_trend")
 
