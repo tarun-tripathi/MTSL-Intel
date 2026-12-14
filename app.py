@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import io
+import tempfile
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -779,64 +780,116 @@ elif page == "Chatbot":
 
 elif page == "Pipeline":
     st.title("Data Pipeline")
-    st.caption("Run the full ingestion, cleaning, validation and database load.")
+    st.caption("Upload the trainer-provided Excel workbook, then run ingestion, cleaning, validation and database loading.")
 
-    excel_path = ROOT / "data/raw/Tarun_-_Intern_Assignment-Data.xlsx"
+    default_excel = ROOT / "data/raw/Tarun_-_Intern_Assignment-Data.xlsx"
+    uploaded_excel = st.file_uploader(
+        "Excel workbook (.xlsx)",
+        type=["xlsx"],
+        help="The uploaded workbook is processed for this run and is not committed to GitHub.",
+    )
 
-    if excel_path.exists():
-        st.success(f"Source file found — {excel_path.name} ({excel_path.stat().st_size/1024/1024:.1f} MB)")
+    if uploaded_excel is not None:
+        st.success(
+            f"Workbook ready — {uploaded_excel.name} "
+            f"({uploaded_excel.size / 1024 / 1024:.1f} MB)"
+        )
+    elif default_excel.exists():
+        st.info(
+            f"Using repository workbook — {default_excel.name} "
+            f"({default_excel.stat().st_size / 1024 / 1024:.1f} MB)"
+        )
     else:
-        st.error("Excel file not found in data/raw/")
+        st.warning("No workbook selected. Upload the current assignment workbook to run the pipeline.")
 
     try:
         engine = get_db_engine()
-        stats  = get_db_stats(engine)
-        st.info(f"Database connected — {stats.get('investments', 0):,} investments currently loaded")
+        stats = get_db_stats(engine)
+        st.info(f"Database connected — {stats.get('investments', 0):,} investment rows currently loaded")
     except Exception as e:
-        st.warning(f"Database: {e}")
+        st.error(f"Database connection: {e}")
 
     st.divider()
 
-    reload = st.checkbox("Drop and recreate tables on run", value=True)
+    reload = st.checkbox(
+        "Replace existing database tables with this workbook",
+        value=True,
+        help="Recommended when loading a new version of the assignment workbook. Existing records will be dropped.",
+    )
+    confirm_replace = False
+    if reload:
+        st.warning(
+            "This operation drops and recreates the investment, budget, cash-flow and quarantine tables. "
+            "The current database contents will be replaced."
+        )
+        confirm_replace = st.checkbox(
+            "I understand that the existing database data will be permanently replaced."
+        )
+    else:
+        st.info("Append mode adds rows to the existing database. Re-running the same workbook can create duplicates.")
 
     if st.button("Run pipeline", type="primary"):
-        if not excel_path.exists():
-            st.error("Excel file not found.")
+        source_path = None
+        if uploaded_excel is None and not default_excel.exists():
+            st.error("Upload an Excel workbook before running the pipeline.")
+        elif reload and not confirm_replace:
+            st.error("Confirm the database replacement before running in replace mode.")
         else:
-            with st.spinner("Running pipeline — this may take 30 to 60 seconds..."):
-                try:
+            try:
+                if uploaded_excel is not None:
+                    with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as temp_file:
+                        temp_file.write(uploaded_excel.getbuffer())
+                        source_path = temp_file.name
+                else:
+                    source_path = str(default_excel)
+
+                with st.spinner("Running pipeline — this may take a few minutes for a large workbook..."):
                     from pipeline import run_pipeline
-                    summary = run_pipeline(str(excel_path), reload=reload)
-                    st.success("Pipeline completed successfully.")
+                    summary = run_pipeline(source_path, reload=reload)
 
-                    val = summary.get("validation", {})
-                    ing = summary.get("ingestion", {})
-                    c1, c2, c3, c4 = st.columns(4)
-                    with c1: st.metric("Rows ingested", f"{ing.get('rows', 0):,}")
-                    with c2: st.metric("Valid rows",    f"{val.get('valid_rows', 0):,}")
-                    with c3: st.metric("Quarantined",   f"{val.get('quarantine_rows', 0):,}")
-                    with c4: st.metric("Pass rate",     f"{val.get('overall_pass_rate', 0):.1f}%")
+                st.success("Pipeline completed successfully.")
+                val = summary.get("validation", {})
+                ing = summary.get("ingestion", {})
+                db = summary.get("database", {}).get("db_row_counts", {})
+                c1, c2, c3, c4 = st.columns(4)
+                with c1:
+                    st.metric("Rows ingested", f"{ing.get('rows', 0):,}")
+                with c2:
+                    st.metric("Valid rows", f"{val.get('valid_rows', 0):,}")
+                with c3:
+                    st.metric("Quarantined", f"{val.get('quarantine_rows', 0):,}")
+                with c4:
+                    st.metric("Validation pass rate", f"{val.get('overall_pass_rate', 0):.1f}%")
 
-                    fetch_investments.clear()
-                    fetch_budget.clear()
-                    fetch_cashflow.clear()
+                st.subheader("Database load")
+                st.json(db)
 
-                except Exception as e:
-                    st.error(f"Pipeline error: {e}")
-                    import traceback
-                    st.code(traceback.format_exc())
+                fetch_investments.clear()
+                fetch_budget.clear()
+                fetch_cashflow.clear()
+                load_validation_report.clear()
+                st.session_state.pop("chatbot", None)
+                st.session_state.pop("messages", None)
+                st.success("Cached dashboard data and the previous chatbot conversation were cleared.")
+            except Exception as e:
+                st.error(f"Pipeline error: {e}")
+                import traceback
+                st.code(traceback.format_exc())
+            finally:
+                if source_path and uploaded_excel is not None:
+                    Path(source_path).unlink(missing_ok=True)
 
     st.divider()
-    st.subheader("Log files")
+    st.subheader("Generated pipeline logs")
     for fname, label in [
-        ("data/logs/pipeline.log",         "Pipeline log"),
-        ("data/logs/cleaning_log.csv",      "Cleaning audit trail"),
+        ("data/logs/pipeline.log", "Pipeline log"),
+        ("data/logs/cleaning_log.csv", "Cleaning audit trail"),
         ("data/logs/validation_report.csv", "Validation report"),
-        ("data/logs/quarantine.csv",        "Quarantine data"),
+        ("data/logs/quarantine.csv", "Quarantine data"),
     ]:
-        p = ROOT / fname
-        if p.exists():
-            with open(p) as f:
-                st.download_button(label, f.read(), p.name, key=f"dl_{p.name}")
+        log_path = ROOT / fname
+        if log_path.exists():
+            with open(log_path, encoding="utf-8") as log_file:
+                st.download_button(label, log_file.read(), log_path.name, key=f"dl_{log_path.name}")
         else:
-            st.caption(f"Not yet generated — {label}")
+            st.caption(f"Not generated yet — {label}")
