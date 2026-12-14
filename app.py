@@ -6,6 +6,7 @@ FIXED: Plotly duplicate key errors, chatbot chart loop keys
 """
 
 import logging
+import re
 import sys
 from pathlib import Path
 
@@ -148,6 +149,17 @@ def format_decimal(value, currency_fmt: str = "us", decimals: int = 1) -> str:
     if currency_fmt == "eu":
         result = result.replace(",", "§").replace(".", ",").replace("§", ".")
     return result
+
+
+def localize_numeric_text(value: str, source_fmt: str, target_fmt: str) -> str:
+    """Switch numeric separators in already-rendered chatbot text without changing values."""
+    if source_fmt == target_fmt or not value:
+        return value
+    pattern = re.compile(r"(?<![\\w/])(?:\\d{1,3}(?:[,.]\\d{3})+(?:[,.]\\d+)?|\\d+[.,]\\d+)(?:[BMK])?")
+    def swap(match):
+        token = match.group(0)
+        return token.replace(",", "§").replace(".", ",").replace("§", ".")
+    return pattern.sub(swap, value)
 
 
 def format_record_count(n: int, currency_fmt: str = "us") -> str:
@@ -684,7 +696,8 @@ elif page == "Chatbot":
     # ── Chat history ──────────────────────────────────────
     for i, msg in enumerate(st.session_state.messages):
         with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
+            cfmt = st.session_state.get("currency_fmt", "us")
+            st.markdown(localize_numeric_text(msg["content"], msg.get("currency_fmt", "us"), cfmt))
  
             if msg["role"] == "assistant":
                 # Formatted table
@@ -726,7 +739,7 @@ elif page == "Chatbot":
                     with dl_cols[2]:
                         st.download_button(
                             label="⬇ PDF",
-                            data=to_pdf_bytes(raw_df, "Investment Intelligence Demo Data", msg.get("content", "")),
+                            data=to_pdf_bytes(raw_df, "Investment Intelligence Demo Data", localize_numeric_text(msg.get("content", ""), msg.get("currency_fmt", "us"), st.session_state.get("currency_fmt", "us"))),
                             file_name="investment_demo_data.pdf",
                             mime="application/pdf",
                             key=f"dl_pdf_{i}",
@@ -788,7 +801,7 @@ elif page == "Chatbot":
                 with dl_cols[2]:
                     st.download_button(
                         label="⬇ PDF",
-                        data=to_pdf_bytes(df_res, "Investment Intelligence Demo Data", answer),
+                        data=to_pdf_bytes(result.get("df_raw", df_res), "Investment Intelligence Demo Data", answer),
                         file_name="investment_demo_data.pdf",
                         mime="application/pdf",
                         key=f"dl_new_pdf_{_k}",
@@ -805,6 +818,8 @@ elif page == "Chatbot":
             "sql":           result["sql"],
             "chart":         result["chart_data"],
             "df":            result.get("df"),
+            "df_raw":        result.get("df_raw"),
+            "currency_fmt":  st.session_state.get("currency_fmt", "us"),
             "csv_data":      result.get("csv_data"),
             "rows":          result.get("rows", 0),
             "clarification": result.get("clarification", False),
