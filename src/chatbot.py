@@ -1757,6 +1757,7 @@ SQL:"""
             "clarification": clarification,
             "csv_data":      to_csv_bytes(df),
             "df":            fmt_df,
+            "df_raw":        df.copy() if df is not None else None,
         }
 
     # ── MAIN ──────────────────────────────────────────────
