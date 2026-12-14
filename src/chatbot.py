@@ -1856,7 +1856,10 @@ SQL:"""
                     if sql: sql = sanitise(sql)
                     params = {}
                 if not is_safe(sql):
-                    res = self._result(R("cant_answer",lang), sql, None, False)
+                    answer = R("cant_answer",lang)
+                    if self.gemini_status_message:
+                        answer += "\n\n⚠️ **Gemini fallback status:** " + self.gemini_status_message
+                    res = self._result(answer, sql, None, False)
                     self._mem(question, res["answer"])
                     return res
                 df = self._run_sql(sql, params)
@@ -1939,7 +1942,9 @@ SQL:"""
                     answer += "\n\n⚠️ **Gemini fallback status:** " + self.gemini_status_message
                 res = self._result(answer, None, None, False)
                 self._mem(question, res["answer"])
-                self.cache[ck] = res
+                # Do not cache transient Gemini quota/rate-limit failures.
+                if self.gemini_status == "ready":
+                    self.cache[ck] = res
                 return res
 
             if not is_safe(sql):
