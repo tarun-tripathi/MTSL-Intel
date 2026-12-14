@@ -14,7 +14,21 @@ from chatbot import (  # noqa: E402
     needs_year,
     normalise,
     parse_intent,
+    SCHEMA,
 )
+
+
+class GeminiSchemaPromptTests(unittest.TestCase):
+    def test_prompt_includes_canonical_unknown_values_from_validation(self):
+        for expected in (
+            "'Other', 'Unknown'",
+            "'USA', 'Unknown'",
+            "'Customer', 'Other', 'Unknown'",
+            "'Tangible', 'Intangible', 'Unknown'",
+            "'Unknown', 'No L1-L3 Given'",
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, SCHEMA)
 
 
 class TopRegionCountTests(unittest.TestCase):
