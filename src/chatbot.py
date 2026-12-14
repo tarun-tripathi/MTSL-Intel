@@ -138,22 +138,34 @@ STRUCTURAL_INTENTS = {
 
 # ── UTILITY ────────────────────────────────────────────────
 
-def format_large_number(value_k) -> str:
+def format_large_number(value_k, currency_fmt: str = "us") -> str:
+    """Format a k-EUR value with US or EU numeric separators."""
     try:
         v = float(value_k) * 1000
     except Exception:
         return str(value_k)
     if abs(v) >= 1_000_000_000:
-        return f"€ {v/1_000_000_000:.2f}B"
+        result = f"€ {v/1_000_000_000:,.2f}B"
     elif abs(v) >= 1_000_000:
-        return f"€ {v/1_000_000:.2f}M"
+        result = f"€ {v/1_000_000:,.2f}M"
     elif abs(v) >= 1_000:
         n = v / 1_000
-        return f"€ {n:.0f}K" if n == int(n) else f"€ {n:.1f}K"
-    return f"€ {v:,.0f}"
+        result = f"€ {n:,.0f}K" if n == int(n) else f"€ {n:,.1f}K"
+    else:
+        result = f"€ {v:,.2f}"
+    if currency_fmt == "eu":
+        result = result.replace(",", "§").replace(".", ",").replace("§", ".")
+    return result
 
-def fmt(v) -> str:
-    return format_large_number(v)
+def fmt(v, currency_fmt: str = "us") -> str:
+    return format_large_number(v, currency_fmt)
+
+def format_count(value, currency_fmt: str = "us") -> str:
+    try:
+        result = f"{int(value):,}"
+    except (TypeError, ValueError, OverflowError):
+        return str(value)
+    return result.replace(",", ".") if currency_fmt == "eu" else result
 
 # Columns that are pure counts — must NEVER be formatted as currency
 _COUNT_COLS = {
@@ -161,7 +173,7 @@ _COUNT_COLS = {
     "plant_count", "region_count", "company_count",
 }
 
-def format_df_for_display(df: pd.DataFrame) -> pd.DataFrame:
+def format_df_for_display(df: pd.DataFrame, currency_fmt: str = "us") -> pd.DataFrame:
     if df is None or df.empty:
         return df
     out = df.copy()
@@ -175,7 +187,7 @@ def format_df_for_display(df: pd.DataFrame) -> pd.DataFrame:
         ):
             if pd.to_numeric(out[col], errors="coerce").notna().any():
                 out[col] = out[col].apply(
-                    lambda x: format_large_number(x) if pd.notna(x) else ""
+                    lambda x: format_large_number(x, currency_fmt) if pd.notna(x) else ""
                 )
     return out
 
@@ -1350,13 +1362,13 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
             if "count" in col or "investment" in col:
                 n = int(float(val))
                 return {
-                    "english":  f"**{n:,}** investments found.",
-                    "hindi":    f"कुल **{n:,}** निवेश मिले।",
-                    "hinglish": f"Total **{n:,}** investments mile!",
-                    "german":   f"Insgesamt **{n:,}** Investitionen gefunden.",
-                }.get(lang, f"**{n:,}** investments found.")
+                    "english":  f"**{format_count(n, self.currency_fmt)}** investments found.",
+                    "hindi":    f"कुल **{format_count(n, self.currency_fmt)}** निवेश मिले।",
+                    "hinglish": f"Total **{format_count(n, self.currency_fmt)}** investments mile!",
+                    "german":   f"Insgesamt **{format_count(n, self.currency_fmt)}** Investitionen gefunden.",
+                }.get(lang, f"**{format_count(n, self.currency_fmt)}** investments found.")
             else:
-                fv = format_large_number(val)
+                fv = format_large_number(val, self.currency_fmt)
                 return {
                     "english":  f"Total: **{fv}** ({fyl})",
                     "hindi":    f"कुल: **{fv}** ({fyl})",
@@ -1400,7 +1412,7 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
                 intent_type = intent.get("intent_type")
                 if intent_type == "average":
                     summary_text = {
-                        "english":  f"**{top_lbl}** has the highest average at **{fmt(top_val)}**.",
+                        "english":  f"**{top_lbl}** has the highest average at **{fmt(top_val, self.currency_fmt)}**.",
                         "hindi":    f"**{top_lbl}** का औसत सबसे अधिक है: **{fmt(top_val)}**।",
                         "hinglish": f"**{top_lbl}** ka average sabse high hai: **{fmt(top_val)}**.",
                         "german":   f"**{top_lbl}** hat den höchsten Durchschnitt mit **{fmt(top_val)}**.",
@@ -1414,7 +1426,7 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
                     }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val)}**.")
                 elif intent_type == "by_fiscal_year":
                     summary_text = {
-                        "english":  f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of the combined five-year total of {fmt(total)}).",
+                        "english":  f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of the combined five-year total of {fmt(total, self.currency_fmt)}).",
                         "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** (पाँचों वर्षों के संयुक्त कुल {fmt(total)} का {top_pct:.1f}%)।",
                         "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val)}** (combined five-year total {fmt(total)} ka {top_pct:.1f}%).",
                         "german":   f"**{top_lbl}** führt mit **{fmt(top_val)}** ({top_pct:.1f}% der kombinierten Fünfjahressumme von {fmt(total)}).",
@@ -1433,7 +1445,7 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
             v2  = float(r2[num_col]) if num_col in r2.index else 0
             l2  = _fmt_date(r2[cat_col]) if cat_col == "period_date" else str(r2[cat_col])
             p2  = (v2 / total * 100) if total > 0 else 0
-            v2s = f"{int(v2):,}" if is_count else fmt(v2)
+            v2s = f"{int(v2):,}" if is_count else fmt(v2, self.currency_fmt)
             if intent.get("intent_type") == "average":
                 second_text = {
                     "english":  f"**{l2}** has the second-highest average at **{v2s}**.",
@@ -1491,7 +1503,7 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
                 ratio  = v1 / v2
                 bigger = l1 if v1 > v2 else l2
                 lines  = [{
-                    "english":  f"**{l1}** ({fmt(v1)}) vs **{l2}** ({fmt(v2)}) — **{bigger}** is **{ratio:.1f}×** larger, difference of {fmt(diff)}.",
+                    "english":  f"**{l1}** ({fmt(v1, self.currency_fmt)}) vs **{l2}** ({fmt(v2)}) — **{bigger}** is **{ratio:.1f}×** larger, difference of {fmt(diff, self.currency_fmt)}.",
                     "hindi":    f"**{l1}** ({fmt(v1)}) बनाम **{l2}** ({fmt(v2)}) — **{bigger}** **{ratio:.1f}×** बड़ा, अंतर {fmt(diff)}।",
                     "hinglish": f"**{l1}** ({fmt(v1)}) vs **{l2}** ({fmt(v2)}) — **{bigger}** **{ratio:.1f}×** bada, difference {fmt(diff)}.",
                     "german":   f"**{l1}** ({fmt(v1)}) vs. **{l2}** ({fmt(v2)}) — **{bigger}** ist **{ratio:.1f}×** größer, Differenz {fmt(diff)}.",
@@ -1578,6 +1590,7 @@ class InvestmentChatbot:
         self.cache       = {}
         self._memory     = deque(maxlen=10)
         self._pending    = None
+        self.currency_fmt = "us"
 
         # Gemini setup
         self.gemini_model   = None
@@ -1734,7 +1747,7 @@ SQL:"""
         self.cache.clear()
 
     def _result(self, answer, sql, df, clarification, error=None):
-        fmt_df = format_df_for_display(df)
+        fmt_df = format_df_for_display(df, self.currency_fmt)
         return {
             "answer":        answer,
             "sql":           sql,
