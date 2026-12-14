@@ -14,7 +14,7 @@ A Streamlit application and chatbot prototype for exploring a five-year capital 
 
 ## What it does
 
-- **Data pipeline:** ingests an Excel file, cleans it, validates it and loads it into PostgreSQL.
+- **Data pipeline:** upload an Excel workbook in the Pipeline page, clean and validate it, then load it into PostgreSQL. Replace mode requires an explicit confirmation.
 - **Dashboard:** budget by company, region and fiscal year, investment categories, funding sources and top plants.
 - **Data Explorer:** filter investments by company, region, category and plant, and download as CSV.
 - **Validation Report:** pass rate for every validation rule, plus the rows that were quarantined.
@@ -29,7 +29,7 @@ This project uses demonstration/sample data, not Motherson's actual investment o
 | Component | Implementation |
 |---|---|
 | Ingestion | Excel workbook, configured header row, column standardisation |
-| Cleaning | 8 documented cleaning rules with an audit log |
+| Cleaning | 8 documented cleaning rules with an audit log; only exact duplicate rows are removed, so distinct line items sharing an investment ID are preserved |
 | Validation | 11 checks with HARD and SOFT severity |
 | Quarantine | Rows failing HARD checks are separated with failure reasons |
 | Database | PostgreSQL with linked investment, budget and monthly cashflow tables |
@@ -49,7 +49,7 @@ Excel file
                   investment_monthly_cashflow, investment_quarantine
    |
    v
-Streamlit app (Dashboard, Data Explorer, Validation Report, Chatbot, Pipeline)
+Streamlit app (Dashboard, Data Explorer, Validation Report, Chatbot, Pipeline with workbook upload)
 ```
 
 **Chatbot flow:** a rule-based intent parser first detects the company, region, plant, category and fiscal year in the question and builds the SQL. If it cannot handle the question, Google Gemini 2.5 Flash generates the SQL instead. The query is then run on PostgreSQL and the result is shown as a table and chart.
