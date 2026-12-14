@@ -975,7 +975,8 @@ def build_sql(intent: dict, q_norm: str, q_raw: str):
     if itype == "by_region_count":
         return "SELECT region, COUNT(*) AS investment_count FROM investments GROUP BY region ORDER BY investment_count DESC", {}
 
-    # Fiscal-year breakdown: return one total for each of the five available years.
+    # Fiscal-year breakdown: return one total for each year, preserving
+    # any company / region / plant / customer / category filters in the question.
     if itype == "by_fiscal_year":
         year_columns = [
             ("FY 2025/26", "budget_fy_2526"),
@@ -984,13 +985,19 @@ def build_sql(intent: dict, q_norm: str, q_raw: str):
             ("FY 2028/29", "plan_fy_2829"),
             ("FY 2029/30", "plan_fy_2930"),
         ]
+        w, p = where()
         parts = [
-            f"SELECT '{label}' AS fiscal_year, "
-            f"SUM(COALESCE({column}, 0)) AS total_budget_k_eur "
-            "FROM investment_budget"
-            for label, column in year_columns
+            f"SELECT {sort_order} AS sort_order, '{label}' AS fiscal_year, "
+            f"SUM(COALESCE(b.{column}, 0)) AS total_budget_k_eur "
+            f"{join} {w}"
+            for sort_order, (label, column) in enumerate(year_columns, start=1)
         ]
-        return "\nUNION ALL\n".join(parts), {}
+        sql = (
+            "SELECT fiscal_year, total_budget_k_eur FROM ("
+            + " UNION ALL ".join(parts)
+            + ") AS fiscal_year_totals ORDER BY sort_order"
+        )
+        return sql, p
 
     # Average
     if itype == "average":
@@ -1373,10 +1380,30 @@ def generate_insight(df: pd.DataFrame, intent: dict, q_norm: str, lang: str) -> 
                 }.get(lang, f"**{top_lbl}** leads with **{int(top_val):,}**."))
             else:
                 lines.append({
-                    "english":  f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of {fyl} total of {fmt(total)}).",
-                    "hindi":    f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** ({fyl} कुल {fmt(total)} का {top_pct:.1f}%)।",
-                    "hinglish": f"**{top_lbl}** top pe — **{fmt(top_val)}** ({fyl} total {fmt(total)} ka {top_pct:.1f}%).",
-                    "german":   f"**{top_lbl}** führt mit **{fmt(top_val)}** ({top_pct:.1f}% des {fyl}-Gesamts von {fmt(total)}).",
+                    "english":  (
+                        f"**{top_lbl}** leads with **{fmt(top_val)}** "
+                        f"({top_pct:.1f}% of the combined five-year total of {fmt(total)})."
+                        if intent.get("intent_type") == "by_fiscal_year" else
+                        f"**{top_lbl}** leads with **{fmt(top_val)}** ({top_pct:.1f}% of {fyl} total of {fmt(total)})."
+                    ),
+                    "hindi":    (
+                        f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** "
+                        f"(पाँचों वर्षों के संयुक्त कुल {fmt(total)} का {top_pct:.1f}%)।"
+                        if intent.get("intent_type") == "by_fiscal_year" else
+                        f"**{top_lbl}** सबसे आगे — **{fmt(top_val)}** ({fyl} कुल {fmt(total)} का {top_pct:.1f}%)।"
+                    ),
+                    "hinglish": (
+                        f"**{top_lbl}** top pe — **{fmt(top_val)}** "
+                        f"(combined five-year total {fmt(total)} ka {top_pct:.1f}%)."
+                        if intent.get("intent_type") == "by_fiscal_year" else
+                        f"**{top_lbl}** top pe — **{fmt(top_val)}** ({fyl} total {fmt(total)} ka {top_pct:.1f}%)."
+                    ),
+                    "german":   (
+                        f"**{top_lbl}** führt mit **{fmt(top_val)}** "
+                        f"({top_pct:.1f}% der kombinierten Fünfjahressumme von {fmt(total)})."
+                        if intent.get("intent_type") == "by_fiscal_year" else
+                        f"**{top_lbl}** führt mit **{fmt(top_val)}** ({top_pct:.1f}% des {fyl}-Gesamts von {fmt(total)})."
+                    ),
                 }.get(lang, f"**{top_lbl}** leads with **{fmt(top_val)}**."))
 
         if rows >= 2:
