@@ -104,9 +104,9 @@ def format_currency(value_k, currency_fmt: str = "us") -> str:
         return str(value_k)
 
     if abs(v) >= 1_000_000_000:
-        s = f"€ {v / 1_000_000_000:.2f}B"
+        s = f"€ {v / 1_000_000_000:,.2f}B"
     elif abs(v) >= 1_000_000:
-        s = f"€ {v / 1_000_000:.2f}M"
+        s = f"€ {v / 1_000_000:,.2f}M"
     elif abs(v) >= 1_000:
         n = v / 1_000
         s = f"€ {n:.0f}K" if n == int(n) else f"€ {n:.1f}K"
@@ -393,6 +393,7 @@ if page == "Dashboard":
             fig.update_layout(
                 showlegend=False, plot_bgcolor="white",
                 height=CHART_HEIGHT,
+                separators=plotly_separators(cfmt),
             )
             fig.update_traces(textposition="outside")
             fig.update_yaxes(title=None)
@@ -680,16 +681,18 @@ elif page == "Chatbot":
                 # Formatted table
                 df_msg = msg.get("df")
                 if df_msg is not None and not df_msg.empty:
-                    st.dataframe(df_msg, use_container_width=True, hide_index=True)
+                    cfmt = st.session_state.get("currency_fmt", "us")
+                    display_df = format_df_for_display(msg.get("df_raw", df_msg), cfmt)
+                    st.dataframe(display_df, use_container_width=True, hide_index=True)
                     rows = msg.get("rows", len(df_msg))
-                    st.caption(f"{format_record_count(rows, st.session_state.get('currency_fmt', 'us'))} records")
+                    st.caption(f"{format_record_count(rows, cfmt)} records")
  
                 # Chart
                 if msg.get("chart") and not msg.get("clarification"):
                     render_chart(msg["chart"], key=f"chat_chart_{i}")
  
                 # Download buttons — CSV, Excel, PDF
-                raw_df = msg.get("df")
+                raw_df = msg.get("df_raw", msg.get("df"))
                 csv    = msg.get("csv_data")
                 if csv and raw_df is not None and not raw_df.empty:
                     dl_cols = st.columns(3)
@@ -742,8 +745,9 @@ elif page == "Chatbot":
  
             df_res = result.get("df")
             if df_res is not None and not df_res.empty:
-                st.dataframe(df_res, use_container_width=True, hide_index=True)
-                st.caption(f"{format_record_count(result['rows'], st.session_state.get('currency_fmt', 'us'))} records")
+                cfmt = st.session_state.get("currency_fmt", "us")
+                st.dataframe(format_df_for_display(result.get("df_raw", df_res), cfmt), use_container_width=True, hide_index=True)
+                st.caption(f"{format_record_count(result['rows'], cfmt)} records")
  
             if result.get("chart_data") and not result.get("clarification"):
                 render_chart(
