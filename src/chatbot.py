@@ -848,6 +848,10 @@ def parse_intent(q_norm: str, q_raw: str) -> dict:
         intent["intent_type"] = "zero_budget"
     elif intent["compare"]:
         intent["intent_type"] = "compare"
+    elif intent["top_n"] and re.search(r'\\bregions?\\b', q_norm) and re.search(r'\\b(investments?|projects?|records?)\\b', q_norm):
+        # Ranking regions by investment volume is a structural count query,
+        # not a fiscal-year budget query.
+        intent["intent_type"] = "by_region_count"
     elif intent["top_n"]:
         intent["intent_type"] = "top_n"
     elif intent["threshold"]:
@@ -1028,7 +1032,10 @@ def build_sql(intent: dict, q_norm: str, q_raw: str):
 
     # Structural: count by region
     if itype == "by_region_count":
-        return "SELECT region, COUNT(*) AS investment_count FROM investments GROUP BY region ORDER BY investment_count DESC", {}
+        sql = "SELECT region, COUNT(*) AS investment_count FROM investments GROUP BY region ORDER BY investment_count DESC"
+        if n:
+            sql += f" LIMIT {int(n)}"
+        return sql, {}
 
     # Fiscal-year breakdown: return one total for each year, preserving
     # any company / region / plant / customer / category filters in the question.
