@@ -212,7 +212,7 @@ def ingest(
         config_path: Path to config.yaml (used for logging dir).
 
     Returns:
-        pd.DataFrame with 5,172 rows and clean column names.
+        pd.DataFrame with clean column names; the row count depends on the input workbook.
     """
     path = Path(excel_path)
     if not path.exists():
