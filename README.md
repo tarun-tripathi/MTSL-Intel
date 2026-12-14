@@ -1,6 +1,6 @@
-# MTSL Intel — Motherson Investment Intelligence
+# MTSL Intel — Investment Intelligence Prototype
 
-A Streamlit app and chatbot for exploring Motherson's five-year capital investment plan (FY 2025/26 to FY 2029/30). Ask questions in plain language and get tables, charts and the SQL behind each answer.
+A Streamlit application and chatbot prototype for exploring a five-year capital investment planning dataset. It demonstrates data ingestion, cleaning, validation, PostgreSQL storage, dashboards and natural-language SQL queries.
 
 **Live demo:** https://mtsl-intel.streamlit.app/
 
@@ -22,7 +22,7 @@ A Streamlit app and chatbot for exploring Motherson's five-year capital investme
 
 ## Data and validation
 
-The application is designed to process a confidential five-year investment-planning workbook. The source workbook is intentionally not included in this public repository.
+**Demo-data notice:** This public repository uses demonstration/sample data, not Motherson's actual investment or operational records. Any sample figures, company or plant labels, financial amounts, record counts and chatbot outputs are illustrative only and must not be treated as verified Motherson information. The original workbook used during development is not included in this repository.
 
 | Component | Implementation |
 |---|---|
@@ -97,4 +97,4 @@ data/logs/          Cleaning log, validation report, quarantine
 
 - The chatbot's rule-based parser covers common question types; unusual questions rely on Gemini and may need rephrasing.
 - Built as an internship prototype, not a hardened production system.
-- The source dataset is confidential and is not part of this repository.
+- The original development workbook is not included in this repository; the public project should be evaluated as a prototype using demonstration data.
