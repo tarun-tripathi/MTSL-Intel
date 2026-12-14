@@ -28,7 +28,7 @@ st.set_page_config(
 )
 
 from database import get_engine, get_db_stats
-from chatbot import InvestmentChatbot, format_large_number
+from chatbot import InvestmentChatbot, format_large_number, format_df_for_display
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("app")
