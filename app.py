@@ -462,8 +462,14 @@ elif page == "Data Explorer":
         st.warning("No data available.")
         st.stop()
 
+    budget_display_cols = [
+        "row_id", "budget_fy_2526", "budget_fy_2627",
+        "plan_fy_2728", "plan_fy_2829", "plan_fy_2930",
+        "total_5y_k_eur",
+    ]
+    available_budget_cols = [c for c in budget_display_cols if c in df_bud.columns]
     df = df_inv.merge(
-        df_bud[["row_id", "budget_fy_2526", "budget_fy_2627", "total_5y_k_eur"]],
+        df_bud[available_budget_cols],
         on="row_id", how="left",
     )
 
@@ -494,13 +500,15 @@ elif page == "Data Explorer":
         "investment_id", "company", "region", "plant",
         "investment_category", "customer", "investment_description",
         "source_of_funding", "tangible_intangible",
-        "budget_fy_2526", "budget_fy_2627", "total_5y_k_eur",
+        "budget_fy_2526", "budget_fy_2627",
+        "plan_fy_2728", "plan_fy_2829", "plan_fy_2930",
+        "total_5y_k_eur",
     ] if c in filtered.columns]
 
     st.dataframe(filtered[display_cols].reset_index(drop=True), use_container_width=True, height=500)
 
     csv = filtered[display_cols].to_csv(index=False).encode("utf-8")
-    st.download_button("Download as CSV", csv, "investments.csv", "text/csv")
+    st.download_button("Download as CSV", csv, "investment_demo_data.csv", "text/csv")
 
 
 # ── Validation Report ─────────────────────────────────────────
