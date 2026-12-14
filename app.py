@@ -677,29 +677,32 @@ elif page == "Chatbot":
         is_budget = any(x in val_col.lower() for x in
                         ["budget","eur","amount","total","avg_budget"])
 
-        # Convert k€ → M€ for budget columns so axis reads "€40M" not "40000"
+        # Convert k€ → M€ for budget columns and use reader-friendly axis titles.
         raw_vals = chart["values"]
+        x_label = str(chart.get("label_col", "Category")).replace("_", " ").strip().title()
+        if x_label.lower() == "Fiscal Year":
+            x_label = "Fiscal year"
         if is_budget and raw_vals and max((v or 0) for v in raw_vals) > 500:
             plot_vals  = [round((v or 0) / 1000, 2) for v in raw_vals]
-            y_label    = f"{val_col} (M€)"
+            y_label    = "Total budget (€M)" if "total" in val_col.lower() else "Budget (€M)"
             y_tickpfx  = "€"
             y_ticksfx  = "M"
         else:
             plot_vals  = raw_vals
-            y_label    = val_col
+            y_label    = str(val_col).replace("_", " ").strip().title()
             y_tickpfx  = ""
             y_ticksfx  = ""
 
         if ct == "bar":
             fig = px.bar(
                 x=chart["labels"], y=plot_vals,
-                labels={"x": chart["label_col"], "y": y_label},
+                labels={"x": x_label, "y": y_label},
                 color_discrete_sequence=["#dc2626"],
             )
         elif ct == "line":
             fig = px.line(
                 x=chart["labels"], y=plot_vals,
-                labels={"x": chart["label_col"], "y": y_label},
+                labels={"x": x_label, "y": y_label},
                 markers=True,
                 color_discrete_sequence=["#dc2626"],
             )
