@@ -122,6 +122,19 @@ def validate(
     report_path:     str = "data/logs/validation_report.csv",
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
 
+    required_columns = {
+        "investment_id", "company", "region", "investment_category",
+        "source_of_funding", "budget_fy_2526", "total_5y_k_eur",
+        "tangible_intangible", "productive_non_productive",
+        "mpp_value_level", "investment_description",
+    }
+    missing_columns = sorted(required_columns.difference(df.columns))
+    if missing_columns:
+        raise ValueError(
+            "Validation cannot run because required columns are missing: "
+            + ", ".join(missing_columns)
+        )
+
     log.info("Starting validation — %d rows", len(df))
     results: list[ValidationResult] = []
 
@@ -205,6 +218,10 @@ def validate(
     if len(df_quarantine):
         df_quarantine.to_csv(quarantine_path, index=False)
         log.warning("Quarantined %d rows → %s", len(df_quarantine), quarantine_path)
+    else:
+        # Remove a previous run's quarantine file so the UI cannot show stale failures.
+        Path(quarantine_path).unlink(missing_ok=True)
+        log.info("No rows quarantined; removed any previous quarantine file.")
 
     report_df = pd.DataFrame([r.to_dict() for r in results])
     report_df.to_csv(report_path, index=False)
