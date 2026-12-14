@@ -557,7 +557,12 @@ def sanitise(sql: str) -> str:
         lambda m: "FROM investment_budget" if m.group(1)=="budget" else "FROM investments",
         sql, flags=re.I
     )
-    if ";" in sql: sql = sql.split(";")[0].strip()
+    # Never silently truncate a generated multi-statement response.
+    body = sql.rstrip()
+    if body.endswith(";"):
+        body = body[:-1]
+    if ";" in body:
+        return sql
     return sql
 
 
@@ -1746,8 +1751,13 @@ SQL:"""
 
         sql = re.sub(r"```sql|```", "", raw_sql).strip()
         sql = re.sub(r"^(sql|query)[:\s]+", "", sql, flags=re.I).strip()
-        if ";" in sql:
-            sql = sql.split(";")[0].strip()
+        sql_body = sql.rstrip()
+        if sql_body.endswith(";"):
+            sql_body = sql_body[:-1]
+        if ";" in sql_body:
+            self.gemini_status = "invalid_sql"
+            self.gemini_status_message = "Gemini returned multiple SQL statements; the query was rejected."
+            return None
         if not sql or "unsupported" in sql.lower():
             self.gemini_status = "unsupported"
             self.gemini_status_message = "Gemini could not map this question to a supported database query."
