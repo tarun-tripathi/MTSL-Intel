@@ -28,6 +28,32 @@ class TopRegionCountTests(unittest.TestCase):
         self.assertEqual(intent["top_n"], 5)
         self.assertFalse(needs_year(intent))
 
+    def test_top_five_region_insight_lists_every_row_without_false_total_percentage(self):
+        frame = pd.DataFrame([
+            {"region": "Germany & EE", "investment_count": 2534},
+            {"region": "China", "investment_count": 1216},
+            {"region": "LATAM", "investment_count": 402},
+            {"region": "Iberica", "investment_count": 400},
+            {"region": "France & North Africa", "investment_count": 243},
+        ])
+        answer = generate_insight(
+            frame, {"intent_type": "by_region_count"}, self.QUESTION.lower(), "english"
+        )
+
+        for region, count in [
+            ("Germany & EE", "2,534"),
+            ("China", "1,216"),
+            ("LATAM", "402"),
+            ("Iberica", "400"),
+            ("France & North Africa", "243"),
+        ]:
+            self.assertIn(region, answer)
+            self.assertIn(count, answer)
+
+        self.assertNotIn("52.8%", answer)
+        self.assertNotIn("4,795 total", answer)
+        self.assertEqual(answer.count("\\n"), 0)
+
     def test_top_five_regions_sql_is_count_based_and_limited(self):
         q_norm = normalise(self.QUESTION.lower())
         intent = parse_intent(q_norm, self.QUESTION.lower())
