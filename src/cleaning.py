@@ -284,17 +284,28 @@ def clean(df: pd.DataFrame, log_path: str = "data/logs/cleaning_log.csv") -> tup
 
 
 def get_cleaning_summary(df_raw: pd.DataFrame, df_clean: pd.DataFrame) -> dict:
+    # Count values that actually required numeric coercion/filling in the raw input.
+    numeric_cols = [c for c in NUMERIC_COLS if c in df_raw.columns]
+    null_numeric_filled = sum(
+        int(pd.to_numeric(df_raw[c], errors="coerce").isna().sum())
+        for c in numeric_cols
+    )
+
+    # Compare category values only for rows retained by cleaning (R8 may drop duplicates).
+    categories_fixed = 0
+    if "investment_category" in df_raw.columns and "investment_category" in df_clean.columns:
+        retained_index = df_clean.index.intersection(df_raw.index)
+        before = df_raw.loc[retained_index, "investment_category"].astype(str).str.strip()
+        after = df_clean.loc[retained_index, "investment_category"].astype(str)
+        categories_fixed = int((before != after).sum())
+
     return {
         "rows_raw":            len(df_raw),
         "rows_clean":          len(df_clean),
         "rows_dropped":        len(df_raw) - len(df_clean),
         "columns":             len(df_clean.columns),
-        "null_numeric_filled": int(
-            df_clean[
-                [c for c in NUMERIC_COLS if c in df_clean.columns]
-            ].eq(0).sum().sum()
-        ),
-        "categories_fixed": 0,
+        "null_numeric_filled": null_numeric_filled,
+        "categories_fixed":    categories_fixed,
     }
 
 
