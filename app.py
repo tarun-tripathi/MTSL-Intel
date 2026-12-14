@@ -706,11 +706,6 @@ elif page == "Chatbot":
     chatbot = st.session_state.chatbot
     chatbot.currency_fmt = st.session_state.get("currency_fmt", "us")
 
-    if chatbot.gemini_status in {"quota_exhausted", "rate_limited"} and chatbot.gemini_status_message:
-        st.warning("Gemini fallback is currently limited: " + chatbot.gemini_status_message)
-    elif chatbot.gemini_status == "authentication_error" and chatbot.gemini_status_message:
-        st.error("Gemini fallback authentication issue: " + chatbot.gemini_status_message)
-
     # Warn if the Gemini key is missing
     if not chatbot.gemini_available:
         st.warning("Gemini is not configured. Add GEMINI_API_KEY to Streamlit secrets or your .env file.")
