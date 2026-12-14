@@ -164,6 +164,7 @@ def to_pdf_bytes(df: pd.DataFrame, title: str, answer: str = "") -> bytes:
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.platypus import (Paragraph, SimpleDocTemplate,
                                     Spacer, Table, TableStyle)
+    from xml.sax.saxutils import escape
 
     output = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -185,7 +186,7 @@ def to_pdf_bytes(df: pd.DataFrame, title: str, answer: str = "") -> bytes:
     # Answer summary (strip markdown bold markers)
     if answer:
         clean = answer.replace("**", "").replace("_", "")
-        elements.append(Paragraph(clean, styles["Normal"]))
+        elements.append(Paragraph(escape(clean), styles["Normal"]))
         elements.append(Spacer(1, 10))
 
     # Table — truncate to 200 rows so PDF stays readable
