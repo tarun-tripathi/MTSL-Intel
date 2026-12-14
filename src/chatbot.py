@@ -580,9 +580,9 @@ Always return ONLY raw SQL — no explanation, no markdown, no commentary.
 TABLE investments  (row count depends on the loaded dataset)
   row_id          SERIAL PRIMARY KEY
   investment_id   INTEGER  -- per-plant counter, NOT unique across plants
-  company         TEXT     -- values: 'SMP', 'SMRC', 'MDRSC', 'Other'
+  company         TEXT     -- values: 'SMP', 'SMRC', 'MDRSC', 'Other', 'Unknown'
   region          TEXT     -- values: 'Germany & EE', 'China', 'LATAM', 'Iberica',
-                           --         'France & North Africa', 'Mexico', 'USA'
+                           --         'France & North Africa', 'Mexico', 'USA', 'Unknown'
   plant           TEXT     -- e.g. 'CEFA Poland', 'SMRC Nitra', 'SMP Serbia'
   investment_description  TEXT
   investment_category     TEXT  -- values: 'Customer projects new',
@@ -592,10 +592,10 @@ TABLE investments  (row count depends on the loaded dataset)
                                 --   'Others', 'Unknown'
   customer        TEXT     -- e.g. 'BMW', 'Daimler', 'Volkswagen', 'Unknown'
   car_model       TEXT
-  source_of_funding TEXT   -- values: 'Own', 'Leasing', 'Borrowings', 'Customer', 'Other'
-  tangible_intangible TEXT -- values: 'Tangible', 'Intangible'
+  source_of_funding TEXT   -- values: 'Own', 'Leasing', 'Borrowings', 'Customer', 'Other', 'Unknown'
+  tangible_intangible TEXT -- values: 'Tangible', 'Intangible', 'Unknown'
   productive_non_productive TEXT -- values: 'Productive', 'Non Productive', 'Unknown'
-  mpp_value_level TEXT     -- values: '>=1m', '>=500k & <1m', '>=200k & <500k', '<200k'
+  mpp_value_level TEXT     -- values: '>=1m', '>=500k & <1m', '>=200k & <500k', '<200k', 'Unknown', 'No L1-L3 Given'
   local_currency  TEXT
 
 TABLE investment_budget  (one row per investment; linked by row_id)
