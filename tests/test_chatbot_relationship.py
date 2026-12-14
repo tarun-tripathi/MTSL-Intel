@@ -1,0 +1,71 @@
+"""Regression tests for deterministic chatbot category/funding analysis."""
+
+import sys
+import unittest
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from chatbot import (  # noqa: E402
+    build_chart,
+    build_sql,
+    generate_insight,
+    needs_year,
+    normalise,
+    parse_intent,
+)
+
+
+class CategoryFundingRelationshipTests(unittest.TestCase):
+    QUESTION = (
+        "Explain the relationship between investment category and funding source, "
+        "and identify any interesting patterns."
+    )
+
+    def setUp(self):
+        self.q_norm = normalise(self.QUESTION.lower())
+        self.intent = parse_intent(self.q_norm, self.QUESTION.lower())
+
+    def test_relationship_question_is_structural_and_needs_no_fiscal_year(self):
+        self.assertEqual(self.intent["intent_type"], "category_funding_relationship")
+        self.assertFalse(needs_year(self.intent))
+
+    def test_relationship_question_builds_sql_without_gemini_or_budget_tables(self):
+        built = build_sql(self.intent, self.q_norm, self.QUESTION.lower())
+        self.assertIsNotNone(built)
+        sql, params = built
+        self.assertIn("FROM investments i", sql)
+        self.assertIn("GROUP BY i.investment_category, i.source_of_funding", sql)
+        self.assertIn("PARTITION BY i.investment_category", sql)
+        self.assertIn("PARTITION BY i.source_of_funding", sql)
+        self.assertNotIn("investment_budget", sql)
+        self.assertEqual(params, {})
+
+    def test_cross_tab_uses_table_not_misleading_single_dimension_chart(self):
+        frame = pd.DataFrame([
+            {"investment_category": "Customer projects new", "source_of_funding": "Own",
+             "investment_count": 80, "category_pct": 80.0, "funding_pct": 44.44, "overall_pct": 26.67},
+            {"investment_category": "Customer projects new", "source_of_funding": "Unknown",
+             "investment_count": 20, "category_pct": 20.0, "funding_pct": 100.0, "overall_pct": 6.67},
+            {"investment_category": "Rationalization", "source_of_funding": "Borrowings",
+             "investment_count": 40, "category_pct": 40.0, "funding_pct": 100.0, "overall_pct": 13.33},
+            {"investment_category": "Rationalization", "source_of_funding": "Own",
+             "investment_count": 60, "category_pct": 60.0, "funding_pct": 33.33, "overall_pct": 20.0},
+            {"investment_category": "Others", "source_of_funding": "Leasing",
+             "investment_count": 50, "category_pct": 50.0, "funding_pct": 100.0, "overall_pct": 16.67},
+            {"investment_category": "Others", "source_of_funding": "Own",
+             "investment_count": 50, "category_pct": 50.0, "funding_pct": 22.22, "overall_pct": 16.67},
+        ])
+        answer = generate_insight(
+            frame, {"intent_type": "category_funding_relationship"}, self.q_norm, "english"
+        )
+        self.assertIn("300", answer)
+        self.assertIn("Borrowings", answer)
+        self.assertIn("Leasing", answer)
+        self.assertIn("descriptive associations", answer)
+        self.assertIsNone(build_chart(frame, self.intent))
+
+
+if __name__ == "__main__":
+    unittest.main()
