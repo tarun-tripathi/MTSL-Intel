@@ -591,7 +591,7 @@ elif page == "Data Explorer":
 
 elif page == "Validation Report":
     st.title("Validation Report")
-    st.caption("Data quality check — 11 business rules")
+    st.caption("Data quality check — 12 business rules")
 
     report_df = load_validation_report()
 
@@ -601,13 +601,15 @@ elif page == "Validation Report":
 
     passed = int((report_df["failed"] == 0).sum()) if "failed" in report_df.columns else 0
     failed = int((report_df["failed"]  > 0).sum()) if "failed" in report_df.columns else 0
-    avg_pr = float(report_df["pass_rate"].mean()) if "pass_rate" in report_df.columns else 0
+    total_checks = int(report_df["total"].sum()) if "total" in report_df.columns else 0
+    total_passed = int(report_df["passed"].sum()) if "passed" in report_df.columns else 0
+    overall_pr = (total_passed / total_checks * 100) if total_checks else 0.0
 
     c1, c2, c3, c4 = st.columns(4)
     with c1: metric_card("Rules run",    str(len(report_df)))
     with c2: metric_card("Rules passed", str(passed))
     with c3: metric_card("Rules failed", str(failed))
-    with c4: metric_card("Pass rate",    f"{format_decimal(avg_pr, st.session_state.get('currency_fmt', 'us'))}%")
+    with c4: metric_card("Overall check pass rate", f"{format_decimal(overall_pr, st.session_state.get('currency_fmt', 'us'))}%")
 
     st.divider()
 
