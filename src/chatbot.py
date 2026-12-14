@@ -848,7 +848,7 @@ def parse_intent(q_norm: str, q_raw: str) -> dict:
         intent["intent_type"] = "zero_budget"
     elif intent["compare"]:
         intent["intent_type"] = "compare"
-    elif intent["top_n"] and re.search(r'\\bregions?\\b', q_norm) and re.search(r'\\b(investments?|projects?|records?)\\b', q_norm):
+    elif intent["top_n"] and re.search(r'\bregions?\b', q_norm) and re.search(r'\b(investments?|projects?|records?)\b', q_norm):
         # Ranking regions by investment volume is a structural count query,
         # not a fiscal-year budget query.
         intent["intent_type"] = "by_region_count"
