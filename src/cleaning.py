@@ -243,7 +243,9 @@ def clean(df: pd.DataFrame, log_path: str = "data/logs/cleaning_log.csv") -> tup
         if col not in df.columns:
             continue
         original = df[col].copy()
-        df[col] = df[col].str.lower().str.strip()
+        # Excel may infer an all-numeric or mixed boolean-like column as a numeric dtype.
+        # Convert safely before using string accessors; keep nulls distinguishable as Unknown.
+        df[col] = df[col].astype("string").str.lower().str.strip().fillna("unknown")
         df[col] = df[col].apply(
             lambda v: "Yes" if v in yes_vals else ("No" if v in no_vals else "Unknown")
         )
