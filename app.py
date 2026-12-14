@@ -439,7 +439,7 @@ if page == "Dashboard":
             color_discrete_sequence=px.colors.qualitative.Pastel,
             hole=0.3,
         )
-        fig.update_layout(height=CHART_HEIGHT)
+        fig.update_layout(height=CHART_HEIGHT, separators=plotly_separators(st.session_state.get("currency_fmt", "us")))
         # FIX: unique key
         st.plotly_chart(fig, use_container_width=True, key="dashboard_funding")
 
@@ -622,6 +622,7 @@ elif page == "Chatbot":
             "sql":           result["sql"],
             "chart":         result["chart_data"],
             "df":            result.get("df"),
+            "df_raw":        result.get("df_raw"),
             "csv_data":      result.get("csv_data"),
             "rows":          result.get("rows", 0),
             "clarification": result.get("clarification", False),
@@ -770,7 +771,7 @@ elif page == "Chatbot":
                 with dl_cols[1]:
                     st.download_button(
                         label="⬇ Excel",
-                        data=to_excel_bytes(df_res),
+                        data=to_excel_bytes(result.get("df_raw", df_res)),
                         file_name="investment_demo_data.xlsx",
                         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         key=f"dl_new_xlsx_{_k}",
