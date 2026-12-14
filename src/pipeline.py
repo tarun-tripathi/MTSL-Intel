@@ -149,10 +149,12 @@ def run_pipeline(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Motherson Investment Intelligence Pipeline")
     parser.add_argument("--excel",  default="data/raw/Tarun_-_Intern_Assignment-Data.xlsx", help="Path to Excel file")
-    parser.add_argument("--reload", action="store_true", default=True, help="Drop and recreate DB tables")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--reload", action="store_true", help="Drop and recreate DB tables (default)")
+    mode.add_argument("--append", action="store_true", help="Append rows to the existing database tables")
     args = parser.parse_args()
 
-    summary = run_pipeline(excel_path=args.excel, reload=args.reload)
+    summary = run_pipeline(excel_path=args.excel, reload=not args.append)
 
     print("\n Pipeline complete!")
     print(f"   Total time : {summary['total_elapsed']}s")
