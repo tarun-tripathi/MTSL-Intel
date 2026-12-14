@@ -285,6 +285,18 @@ with st.sidebar:
 
     st.divider()
 
+    st.divider()
+    st.markdown("**Display**")
+    _fmt_choice = st.radio(
+        "Currency format",
+        ["US  (1,000.00)", "EU  (1.000,00)"],
+        horizontal=True,
+        label_visibility="collapsed",
+    )
+    st.session_state.currency_fmt = "eu" if "EU" in _fmt_choice else "us"
+
+    st.divider()
+
     try:
         engine = get_db_engine()
         stats  = get_db_stats(engine)
@@ -300,16 +312,6 @@ with st.sidebar:
 
     st.markdown("**LLM**")
     st.caption("Google Gemini 2.5 Flash")
-
-    st.divider()
-    st.markdown("**Display**")
-    _fmt_choice = st.radio(
-        "Currency format",
-        ["US  (1,000.00)", "EU  (1.000,00)"],
-        horizontal=True,
-        label_visibility="collapsed",
-    )
-    st.session_state.currency_fmt = "eu" if "EU" in _fmt_choice else "us"
 
     st.divider()
     st.caption("v1.1  |  Motherson Investment Intelligence")
