@@ -1602,6 +1602,8 @@ class InvestmentChatbot:
         self.gemini_model   = None
         self.llm_provider   = "none"
         self.llm_init_error = None   # Surfaced in sidebar for debugging
+        self.gemini_status = "ready"
+        self.gemini_status_message = None
 
         gemini_key = self._get_gemini_key()
         if not _GEMINI_SDK_AVAILABLE:
@@ -1653,9 +1655,14 @@ class InvestmentChatbot:
     def _llm_sql(self, question: str, lang: str = "english"):
         """Generate SQL via Gemini for queries the rule-based builder missed."""
         if self.llm_provider == "none" or not self.gemini_model:
+            self.gemini_status = "not_configured"
+            self.gemini_status_message = self.llm_init_error or "Gemini is not configured."
             _log.warning("[LLM] _llm_sql skipped — provider=%s, err=%s",
                          self.llm_provider, self.llm_init_error)
             return None
+
+        self.gemini_status = "ready"
+        self.gemini_status_message = None
 
         _log.info("[LLM] _llm_sql called | q=%s", question[:120])
         q_norm = normalise(question.lower().strip())
@@ -1698,10 +1705,43 @@ SQL:"""
             raw_sql = (response.text or "").strip()
             _log.info("[LLM] Gemini returned (len=%d): %s", len(raw_sql), raw_sql[:200])
         except Exception as e:
+            error_text = f"{type(e).__name__}: {e}"
+            lowered = error_text.lower()
+            if any(token in lowered for token in (
+                "resource_exhausted", "quota exceeded", "quota has been exceeded",
+                "billing", "insufficient_quota",
+            )):
+                self.gemini_status = "quota_exhausted"
+                self.gemini_status_message = (
+                    "Gemini quota appears to be exhausted. Rule-based questions "
+                    "remain available, but Gemini fallback is temporarily unavailable."
+                )
+            elif any(token in lowered for token in (
+                "429", "rate limit", "too many requests", "rate_limit_exceeded",
+            )):
+                self.gemini_status = "rate_limited"
+                self.gemini_status_message = (
+                    "Gemini is temporarily rate-limited. Please try again later; "
+                    "rule-based questions can still work."
+                )
+            elif any(token in lowered for token in (
+                "api key", "permission denied", "unauthenticated", "403", "401",
+            )):
+                self.gemini_status = "authentication_error"
+                self.gemini_status_message = (
+                    "Gemini authentication failed. Check the API key and its permissions."
+                )
+            else:
+                self.gemini_status = "error"
+                self.gemini_status_message = (
+                    "Gemini fallback is temporarily unavailable. Please try again later."
+                )
             _log.exception("[LLM ERROR] gemini call failed")
             return None
 
         if not raw_sql:
+            self.gemini_status = "empty_response"
+            self.gemini_status_message = "Gemini returned no SQL for this question."
             return None
 
         sql = re.sub(r"```sql|```", "", raw_sql).strip()
@@ -1709,7 +1749,11 @@ SQL:"""
         if ";" in sql:
             sql = sql.split(";")[0].strip()
         if not sql or "unsupported" in sql.lower():
+            self.gemini_status = "unsupported"
+            self.gemini_status_message = "Gemini could not map this question to a supported database query."
             return None
+        self.gemini_status = "ready"
+        self.gemini_status_message = None
         return sql
 
     def _resolve_clarification(self, q: str):
@@ -1766,11 +1810,15 @@ SQL:"""
             "csv_data":      to_csv_bytes(df),
             "df":            fmt_df,
             "df_raw":        df.copy() if df is not None else None,
+            "gemini_status": self.gemini_status,
+            "gemini_status_message": self.gemini_status_message,
         }
 
     # ── MAIN ──────────────────────────────────────────────
     def ask(self, question: str) -> dict:
         self._last_intent = {}
+        self.gemini_status = "ready" if self.gemini_available else "not_configured"
+        self.gemini_status_message = None if self.gemini_available else self.llm_init_error
         try:
             lang  = detect_lang(question)
             q_raw = question.lower().strip()
@@ -1886,7 +1934,10 @@ SQL:"""
 
             # Safety — if nothing resolved, give a helpful message, not "unsafe"
             if not sql:
-                res = self._result(R("cant_answer",lang), None, None, False)
+                answer = R("cant_answer",lang)
+                if self.gemini_status_message:
+                    answer += "\n\n⚠️ **Gemini fallback status:** " + self.gemini_status_message
+                res = self._result(answer, None, None, False)
                 self._mem(question, res["answer"])
                 self.cache[ck] = res
                 return res
