@@ -506,12 +506,30 @@ def is_oos(q: str) -> bool:
 
 # ── SAFE SQL ───────────────────────────────────────────────
 
-BLOCKED_KW = ["DROP","DELETE","UPDATE","INSERT","ALTER","TRUNCATE","EXEC","GRANT","REVOKE"]
+BLOCKED_KW = {
+    "DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE",
+    "EXEC", "EXECUTE", "GRANT", "REVOKE", "CREATE", "COPY",
+    "CALL", "DO", "SET", "RESET", "VACUUM", "ANALYZE",
+}
 
 def is_safe(sql: str) -> bool:
-    if not sql: return False
-    s = sql.strip().upper()
-    return s.startswith("SELECT") and not any(b in s for b in BLOCKED_KW)
+    """Allow one SELECT statement only; PostgreSQL read-only mode is an additional guard."""
+    if not isinstance(sql, str) or not sql.strip():
+        return False
+
+    statement = sql.strip()
+    if not re.match(r"^SELECT\\b", statement, flags=re.IGNORECASE):
+        return False
+
+    # Allow one optional trailing semicolon, but never multiple SQL statements.
+    without_trailing_semicolon = statement.rstrip()
+    if without_trailing_semicolon.endswith(";"):
+        without_trailing_semicolon = without_trailing_semicolon[:-1]
+    if ";" in without_trailing_semicolon:
+        return False
+
+    blocked_pattern = r"\\b(?:" + "|".join(sorted(BLOCKED_KW)) + r")\\b"
+    return re.search(blocked_pattern, without_trailing_semicolon, flags=re.IGNORECASE) is None
 
 def sanitise(sql: str) -> str:
     if not sql: return sql
