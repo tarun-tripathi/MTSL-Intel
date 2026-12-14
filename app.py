@@ -470,15 +470,26 @@ if page == "Dashboard":
     # Row 3
     col5, col6 = st.columns(2)
     with col5:
-        st.subheader("Source of funding")
+        st.subheader("Investment records by funding source")
         fund = df_inv["source_of_funding"].value_counts().reset_index()
         fund.columns = ["Source", "Count"]
+        st.caption(f"Share of {len(df_inv):,} loaded investment records")
         fig = px.pie(
             fund, names="Source", values="Count",
             color_discrete_sequence=px.colors.qualitative.Pastel,
             hole=0.3,
         )
-        fig.update_layout(height=CHART_HEIGHT, separators=plotly_separators(st.session_state.get("currency_fmt", "us")))
+        fig.update_traces(
+            textposition="inside",
+            texttemplate="%{percent:.1%}",
+            hovertemplate="%{label}<br>%{value:,} records (%{percent:.2%})<extra></extra>",
+        )
+        fig.update_layout(
+            height=CHART_HEIGHT,
+            separators=plotly_separators(st.session_state.get("currency_fmt", "us")),
+            uniformtext_minsize=10,
+            uniformtext_mode="hide",
+        )
         # FIX: unique key
         st.plotly_chart(fig, use_container_width=True, key="dashboard_funding")
 
@@ -486,17 +497,23 @@ if page == "Dashboard":
         st.subheader("Top 10 plants by investment count")
         top = df_inv["plant"].value_counts().head(10).reset_index()
         top.columns = ["Plant", "Count"]
+        cfmt = st.session_state.get("currency_fmt", "us")
         fig = px.bar(
             top, x="Count", y="Plant", orientation="h",
             color_discrete_sequence=["#0891b2"],
-            text="Count",
+            text=top["Count"].apply(lambda value: format_record_count(value, cfmt)),
         )
         fig.update_layout(
             plot_bgcolor="white", height=CHART_HEIGHT,
+            separators=plotly_separators(cfmt),
             yaxis={"categoryorder": "total ascending"},
         )
+        fig.update_xaxes(title="Investment records", tickformat=",.0f")
         fig.update_yaxes(title=None)
-        fig.update_traces(textposition="outside")
+        fig.update_traces(
+            textposition="outside",
+            hovertemplate="%{y}<br>%{x:,} investment records<extra></extra>",
+        )
         # FIX: unique key
         st.plotly_chart(fig, use_container_width=True, key="dashboard_plants")
 
