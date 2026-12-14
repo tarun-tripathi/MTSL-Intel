@@ -828,7 +828,7 @@ def parse_intent(q_norm: str, q_raw: str) -> dict:
     if (
         re.search(r"\b(category|categor(?:y|ies)|investment categor)\b", q_norm)
         and re.search(r"\b(funding|source of funding|funding source)\b", q_norm)
-        and re.search(r"\b(relationship|between|pattern|cross.?tab|breakdown|analyse|analyze)\b", q_norm)
+        and re.search(r"\b(relationship|relate|related|relates|between|pattern|cross.?tab|breakdown|association|correlation|analyse|analyze)\b", q_norm)
     ):
         intent["intent_type"] = "category_funding_relationship"
     # Description search takes priority for actual asset / description terms.
@@ -1412,20 +1412,10 @@ def generate_insight(
             unknown_rows = unknown_rows[
                 unknown_rows["investment_category"].astype(str).str.casefold() != "unknown"
             ].sort_values("category_pct", ascending=False)
-            missingness_note = ""
-            if not unknown_rows.empty:
-                first_missing = unknown_rows.iloc[0]
-                missingness_note = (
-                    f" The highest within-category missing-funding share is "
-                    f"{first_missing['investment_category']} "
-                    f"({format_decimal(first_missing['category_pct'], currency_fmt)}%)."
-                )
-                if len(unknown_rows) > 1:
-                    second_missing = unknown_rows.iloc[1]
-                    missingness_note += (
-                        f" Next is {second_missing['investment_category']} "
-                        f"({format_decimal(second_missing['category_pct'], currency_fmt)}%)."
-                    )
+            first_missing_category = str(unknown_rows.iloc[0]["investment_category"]) if not unknown_rows.empty else "—"
+            first_missing_pct = float(unknown_rows.iloc[0]["category_pct"]) if not unknown_rows.empty else 0.0
+            second_missing_category = str(unknown_rows.iloc[1]["investment_category"]) if len(unknown_rows) > 1 else None
+            second_missing_pct = float(unknown_rows.iloc[1]["category_pct"]) if len(unknown_rows) > 1 else 0.0
 
             n = lambda v: format_count(v, currency_fmt)
             p = lambda v: format_decimal(v, currency_fmt)
@@ -1439,7 +1429,9 @@ def generate_insight(
                     f"({n(borrowing_count)} / {n(borrowing_total)}; {p(borrowing_pct)}%)। Leasing का सबसे बड़ा हिस्सा "
                     f"**{leasing_category}** में है ({n(leasing_count)} / {n(leasing_total)}; {p(leasing_pct)}%)। "
                     f"Funding source **Unknown** है **{n(unknown_total)}** रिकॉर्ड ({p(unknown_share)}%) में। "
-                    f"{missingness_note} यह descriptive association है, causation का प्रमाण नहीं।"
+                    f"Unknown funding का within-category share सबसे अधिक {first_missing_category} में है ({p(first_missing_pct)}%)"
+                    + (f" और {second_missing_category} में {p(second_missing_pct)}%" if second_missing_category else "")
+                    + "। यह descriptive association है, causation का प्रमाण नहीं।"
                 )
             if lang == "hinglish":
                 return (
@@ -1450,7 +1442,9 @@ def generate_insight(
                     f"({n(borrowing_count)} / {n(borrowing_total)}; {p(borrowing_pct)}%). Leasing ka strongest concentration "
                     f"**{leasing_category}** mein hai ({n(leasing_count)} / {n(leasing_total)}; {p(leasing_pct)}%). "
                     f"Funding source **Unknown** hai **{n(unknown_total)}** records ({p(unknown_share)}%) mein. "
-                    f"{missingness_note} Yeh descriptive pattern hai, cause-effect proof nahi."
+                    f"Unknown funding ka within-category share sabse zyada {first_missing_category} mein hai ({p(first_missing_pct)}%)"
+                    + (f" aur {second_missing_category} mein {p(second_missing_pct)}%" if second_missing_category else "")
+                    + ". Yeh descriptive pattern hai, cause-effect proof nahi."
                 )
             if lang == "german":
                 return (
@@ -1461,7 +1455,9 @@ def generate_insight(
                     f"({n(borrowing_count)} von {n(borrowing_total)}; {p(borrowing_pct)}%). Leasing konzentriert sich auf "
                     f"**{leasing_category}** ({n(leasing_count)} von {n(leasing_total)}; {p(leasing_pct)}%). "
                     f"Die Finanzierungsquelle ist bei **{n(unknown_total)}** Datensätzen ({p(unknown_share)}%) unbekannt. "
-                    f"{missingness_note} Dies sind beschreibende Zusammenhänge, keine Kausalität."
+                    f"Der Anteil unbekannter Finanzierungsangaben innerhalb der Kategorie ist bei {first_missing_category} am höchsten ({p(first_missing_pct)}%)"
+                    + (f" und danach bei {second_missing_category} ({p(second_missing_pct)}%)" if second_missing_category else "")
+                    + ". Dies sind beschreibende Zusammenhänge, keine Kausalität."
                 )
             return (
                 f"Across all **{n(total)}** available investment records, **{top_source}** is the most common funding source: "
@@ -1471,7 +1467,9 @@ def generate_insight(
                 f"(**{n(borrowing_count)} of {n(borrowing_total)}** borrowing-funded records; {p(borrowing_pct)}%). "
                 f"Leasing is most concentrated in **{leasing_category}** (**{n(leasing_count)} of {n(leasing_total)}** leasing records; "
                 f"{p(leasing_pct)}%). Funding is marked **Unknown** for **{n(unknown_total)}** records ({p(unknown_share)}%). "
-                "These are descriptive associations, not evidence of causation."
+                f"The highest within-category unknown-funding shares are **{first_missing_category}** ({p(first_missing_pct)}%)"
+                + (f" and **{second_missing_category}** ({p(second_missing_pct)}%). " if second_missing_category else ". ")
+                + "These are descriptive associations, not evidence of causation."
             )
 
         rows  = len(df)
