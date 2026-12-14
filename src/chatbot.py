@@ -1406,7 +1406,26 @@ def generate_insight(
             leasing_category, leasing_count, leasing_total, leasing_pct = strongest("Leasing")
             unknown_total = int(funding_totals.get("Unknown", 0))
             unknown_share = unknown_total / total * 100
-            unknown_category, _, _, unknown_category_pct = strongest("Unknown")
+            unknown_rows = df[
+                df["source_of_funding"].astype(str).str.casefold() == "unknown"
+            ]
+            unknown_rows = unknown_rows[
+                unknown_rows["investment_category"].astype(str).str.casefold() != "unknown"
+            ].sort_values("category_pct", ascending=False)
+            missingness_note = ""
+            if not unknown_rows.empty:
+                first_missing = unknown_rows.iloc[0]
+                missingness_note = (
+                    f" The highest within-category missing-funding share is "
+                    f"{first_missing['investment_category']} "
+                    f"({format_decimal(first_missing['category_pct'], currency_fmt)}%)."
+                )
+                if len(unknown_rows) > 1:
+                    second_missing = unknown_rows.iloc[1]
+                    missingness_note += (
+                        f" Next is {second_missing['investment_category']} "
+                        f"({format_decimal(second_missing['category_pct'], currency_fmt)}%)."
+                    )
 
             n = lambda v: format_count(v, currency_fmt)
             p = lambda v: format_decimal(v, currency_fmt)
@@ -1420,7 +1439,7 @@ def generate_insight(
                     f"({n(borrowing_count)} / {n(borrowing_total)}; {p(borrowing_pct)}%)। Leasing का सबसे बड़ा हिस्सा "
                     f"**{leasing_category}** में है ({n(leasing_count)} / {n(leasing_total)}; {p(leasing_pct)}%)। "
                     f"Funding source **Unknown** है **{n(unknown_total)}** रिकॉर्ड ({p(unknown_share)}%) में। "
-                    f"यह descriptive association है, causation का प्रमाण नहीं।"
+                    f"{missingness_note} यह descriptive association है, causation का प्रमाण नहीं।"
                 )
             if lang == "hinglish":
                 return (
@@ -1431,7 +1450,7 @@ def generate_insight(
                     f"({n(borrowing_count)} / {n(borrowing_total)}; {p(borrowing_pct)}%). Leasing ka strongest concentration "
                     f"**{leasing_category}** mein hai ({n(leasing_count)} / {n(leasing_total)}; {p(leasing_pct)}%). "
                     f"Funding source **Unknown** hai **{n(unknown_total)}** records ({p(unknown_share)}%) mein. "
-                    "Yeh descriptive pattern hai, cause-effect proof nahi."
+                    f"{missingness_note} Yeh descriptive pattern hai, cause-effect proof nahi."
                 )
             if lang == "german":
                 return (
@@ -1442,7 +1461,7 @@ def generate_insight(
                     f"({n(borrowing_count)} von {n(borrowing_total)}; {p(borrowing_pct)}%). Leasing konzentriert sich auf "
                     f"**{leasing_category}** ({n(leasing_count)} von {n(leasing_total)}; {p(leasing_pct)}%). "
                     f"Die Finanzierungsquelle ist bei **{n(unknown_total)}** Datensätzen ({p(unknown_share)}%) unbekannt. "
-                    "Dies sind beschreibende Zusammenhänge, keine Kausalität."
+                    f"{missingness_note} Dies sind beschreibende Zusammenhänge, keine Kausalität."
                 )
             return (
                 f"Across all **{n(total)}** available investment records, **{top_source}** is the most common funding source: "
