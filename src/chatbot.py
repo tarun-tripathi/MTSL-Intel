@@ -9,7 +9,7 @@ Changes in v7:
   - Fixed "general" intent falsely asking for FY
   - Added description keyword search (cooling, pump, etc.)
   - Removed dead code (YEAR_PRESENT_RE, unreachable elif)
-  - Fixed \\b double-escape bug
+  - Fixed \b double-escape bug
   - Updated SCHEMA to reflect row_id as PK
 """
 
@@ -518,7 +518,7 @@ def is_safe(sql: str) -> bool:
         return False
 
     statement = sql.strip()
-    if not re.match(r"^SELECT\\b", statement, flags=re.IGNORECASE):
+    if not re.match(r"^SELECT\b", statement, flags=re.IGNORECASE):
         return False
 
     # Allow one optional trailing semicolon, but never multiple SQL statements.
@@ -528,7 +528,7 @@ def is_safe(sql: str) -> bool:
     if ";" in without_trailing_semicolon:
         return False
 
-    blocked_pattern = r"\\b(?:" + "|".join(sorted(BLOCKED_KW)) + r")\\b"
+    blocked_pattern = r"\b(?:" + "|".join(sorted(BLOCKED_KW)) + r")\b"
     return re.search(blocked_pattern, without_trailing_semicolon, flags=re.IGNORECASE) is None
 
 def sanitise(sql: str) -> str:
@@ -1209,7 +1209,7 @@ def build_sql(intent: dict, q_norm: str, q_raw: str):
             GROUP BY i.company, i.region
         """, {"company": co, "region": reg}
 
-    # Specific company (Fix #7: single-escape \b, was \\b)
+    # Specific company (Fix #7: single-escape \b, was \b)
     if co:
         if cat:
             return f"""
